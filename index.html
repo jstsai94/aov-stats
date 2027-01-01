@@ -111,6 +111,21 @@
     .up { color: var(--up); }
     .down { color: var(--down); }
 
+    /* ---------- 點開英雄的細節 ---------- */
+    .hero-row { cursor: pointer; }
+    .hero-toggle { text-align: left; cursor: pointer; }
+    .hero-toggle::after { content: '▾'; margin-left: 6px; font-size: 13px; color: #8E97CC; }
+    .hero-toggle[aria-expanded="true"]::after { content: '▴'; color: var(--gold); }
+    tbody tr.detail-row td { padding: 0 !important; background: #262652 !important; white-space: normal; }
+    .detail { position: sticky; left: 0; box-sizing: border-box; padding: 16px 18px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px 32px; }
+    .detail h3 { color: var(--gold); font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .detail dl { display: grid; font-size: 16px; }
+    .detail dt, .detail dd { padding: 5px 0; border-top: 1px solid #3B3E75; }
+    .detail dt { color: #A9B2E3; }
+    .detail dd { text-align: right; color: #E9ECFD; font-weight: 500; }
+    .detail .mode-head { color: #C2C9F0; border-top: 0; }
+    .detail .note { grid-column: 1 / -1; color: #A9B2E3; font-size: 15px; }
+
     .avatar { border: 2px solid #B8924A; background: #1E1E45; }
 
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -276,7 +291,8 @@
       minBasis: 'season', // 'season' (本季場次) | 'all' (總場次)
       minGames: 0,
       sortKey: 'totalGames',
-      sortDir: 'desc'
+      sortDir: 'desc',
+      open: null          // 目前點開的英雄（頭像 ID，沒有時用名稱）
     };
 
     // ==================== 2. 工具函式 ====================
@@ -376,6 +392,7 @@
         return {
           name: h.name,
           hid: h.hid,
+          detail: h.detail,
           totalGames,
           totalWr,
           seasonGames,
@@ -435,6 +452,50 @@
       });
     }
 
+    // 點開英雄：本季與生涯各一張表，欄是模式、列是數據
+    const heroKey = h => String(h.hid || h.name);
+
+    function detailHtml(row) {
+      const d = row.detail;
+      const num = v => Number.isFinite(+v) ? Math.round(+v).toLocaleString() : '—';
+      const fix = (v, n) => v !== null && Number.isFinite(+v) ? (+v).toFixed(n) : '—';
+      const time = m => +m >= 60 ? `${num(Math.floor(m / 60))} 小時 ${num(m % 60)} 分` : `${num(m)} 分`;
+      const lines = [
+        ['場次', x => num(x.g)],
+        ['勝率', x => fix(x.wr, 1) + '%'],
+        ['KDA', x => fix(x.kda, 2)],
+        ['平均 K / D / A', x => (x.avg || []).map(v => fix(v, 1)).join(' / ')],
+        ['場均輸出', x => num(x.dmg)],
+        ['場均承傷', x => num(x.taken)],
+        ['經濟 / 分', x => num(x.gpm)],
+        ['表現分', x => fix(x.score, 1)],
+        ['金牌 / 銀牌 / MVP', x => (x.medals || []).map(num).join(' / '), x => x.medals],
+        ['遊玩時間', x => time(x.min)]
+      ];
+      const block = (title, list) => {
+        if (!Array.isArray(list) || !list.length) return `<div><h3>${title}</h3><p class="text-slate-400">沒有出場紀錄</p></div>`;
+        const shown = lines.filter(l => !l[2] || list.some(l[2]));
+        return `<div><h3>${title}</h3><dl style="grid-template-columns:minmax(84px,1.3fr) repeat(${list.length},minmax(0,1fr));column-gap:10px">
+          <dt class="mode-head"></dt>${list.map(x => `<dd class="mode-head">${esc(x.mode)}</dd>`).join('')}
+          ${shown.map(([label, get]) => `<dt>${label}</dt>${list.map(x => `<dd>${get(x)}</dd>`).join('')}`).join('')}
+        </dl></div>`;
+      };
+      if (!d) return '<div class="detail"><p class="note">這份戰績還沒有細節。用新版書籤重新抓一次，這裡就會出現輸出、承傷等數據。</p></div>';
+      const perfect = [...(d.season || []), ...(d.all || [])].some(x => x.avg && +x.avg[1] === 0);
+      return `<div class="detail">${block('本季', d.season)}${block('生涯', d.all)}${perfect ? '<p class="note">平均死亡是 0 的模式，遊戲會當成死亡 1 次來算 KDA，所以數字會特別高。</p>' : ''}</div>`;
+    }
+
+    // 細節的寬度跟著看得到的表格走，手機左右捲動時不會被切掉
+    function fitDetail() {
+      const el = document.querySelector('.detail');
+      if (el) el.style.width = document.querySelector('.table-scroll-wrap').clientWidth + 'px';
+    }
+
+    function toggleHero(key) {
+      state.open = state.open === key ? null : key;
+      renderTable();
+    }
+
     function renderTable() {
       const list = getFilteredAndSorted();
       document.getElementById('filtered-count').textContent = `${list.length} / ${heroesData.length} 位`;
@@ -453,11 +514,11 @@
       }
 
       tbody.innerHTML = list.map(row => `
-        <tr>
+        <tr class="hero-row" data-hero="${esc(heroKey(row))}">
           <td class="sticky-col px-4 py-2">
             <div class="flex items-center gap-2.5">
               ${avatarHtml(row)}
-              <span class="hero-name text-lg leading-tight font-medium text-white">${nameHtml(row.name)}</span>
+              <button type="button" class="hero-toggle hero-name text-lg leading-tight font-medium text-white" aria-expanded="${state.open === heroKey(row)}">${nameHtml(row.name)}</button>
             </div>
           </td>
           <td class="px-3.5 py-2 text-right font-semibold text-slate-200">${row.totalGames !== null ? row.totalGames.toLocaleString() : '<span class="text-slate-600">—</span>'}</td>
@@ -469,7 +530,9 @@
           <td class="px-3.5 py-2 text-right">${formatNum(row.gpm, 0)}</td>
           <td class="px-4 py-2 text-right">${formatNum(row.score, 1)}</td>
         </tr>
+        ${state.open === heroKey(row) ? `<tr class="detail-row"><td colspan="9">${detailHtml(row)}</td></tr>` : ''}
       `).join('');
+      fitDetail();
     }
 
     // ==================== 5. 匯入玩家 JSON 解析器（相容新舊格式） ====================
@@ -690,6 +753,7 @@
     }
 
     function show(data, isCustom) {
+      state.open = null;
       playerProfile = data.profile;
       heroesData = data.heroes.map(h => ({ ...h, name: heroName(h) }));
       renderPlayerCard(isCustom);
@@ -770,6 +834,16 @@
         syncFilterUI();
         renderTable();
       });
+
+      // 點英雄列展開細節；重畫後把焦點還給同一位英雄，鍵盤操作才不會中斷
+      document.getElementById('hero-table-body').addEventListener('click', e => {
+        const tr = e.target.closest('.hero-row');
+        if (!tr) return;
+        const key = tr.dataset.hero, byKey = !!e.target.closest('.hero-toggle');
+        toggleHero(key);
+        if (byKey) [...document.querySelectorAll('.hero-row')].find(r => r.dataset.hero === key)?.querySelector('.hero-toggle').focus({ preventScroll: true });
+      });
+      window.addEventListener('resize', fitDetail);
 
       // 點擊欄位標題 0 延遲排序
       document.querySelectorAll('.sort-th').forEach(th => {

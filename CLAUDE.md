@@ -9,6 +9,7 @@
   `npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o tailwind.css --minify`
 - `tools/bookmarklet.src.js`：書籤原始碼；`tools/bookmarklet.txt`：貼進書籤網址欄的版本。
   改原始碼後，用 terser 壓成一行，把 `%`、`#`、反引號改成 `%25`、`%23`、`%60`，前面加 `javascript:`。
+- `data.json` 每位英雄的 `detail`：點開英雄時顯示的細節，`season` 是本季、`all` 是生涯，每個模式一筆，`dmg` 輸出和 `taken` 承傷是場均。舊資料沒有這個欄位，網頁會提示重抓。
 
 ## 使用者說「更新戰績」時
 1. 確認 `data.json` 相對上次 commit 有變動。沒有的話，請使用者先到 AOV 排行榜按書籤，並存到這個資料夾覆蓋 `data.json`。

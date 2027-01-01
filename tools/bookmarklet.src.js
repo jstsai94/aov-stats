@@ -39,10 +39,20 @@
       const f = r => parseFloat((m[2].match(r) || [])[1] || 0);
       const avg = m[2].match(/平均 K\/D\/A：\s*([\d.]+)\s*\/\s*([\d.]+)\s*\/\s*([\d.]+)/) || [0, 0, 0, 0];
       const w = n(wl[1]), g = w + n(wl[2]);
-      if (g) out.push({ mode: m[1], w, g, k: avg[1] * g, d: avg[2] * g, a: avg[3] * g, kda: f(/KDA：\s*([\d.]+)/), score: f(/表現分\(平均\)：\s*([\d.]+)/), gpm: f(/每分鐘收入：\s*([\d.]+)/) });
+      if (g) out.push({ mode: m[1], w, g, k: avg[1] * g, d: avg[2] * g, a: avg[3] * g, kda: f(/KDA：\s*([\d.]+)/), score: f(/(?:表現分\(平均\)|平均評分)：\s*([\d.]+)/), gpm: f(/每分鐘收入：\s*([\d.]+)/),
+        avg: [+avg[1], +avg[2], +avg[3]],
+        dmg: f(/(?:對英雄傷害|輸出)：\s*平均\s*([\d.]+)/), taken: f(/(?:受英雄傷害|承傷)：\s*平均\s*([\d.]+)/),
+        min: f(/遊玩時數：\s*(\d+)\s*小時/) * 60 + f(/遊玩時數：\s*(?:\d+\s*小時\s*)?(\d+)\s*分鐘/),
+        medals: (m[2].match(/金\/銀\/MVP 次數：\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/) || []).slice(1).map(Number) });
     }
     return out;
   };
+
+  // 點開英雄時顯示的細節：每個模式一筆，輸出與承傷是場均
+  const detail = list => list.map(x => ({
+    mode: x.mode, g: x.g, wr: pct(x.w, x.g), kda: x.kda, avg: x.avg, dmg: Math.round(x.dmg), taken: Math.round(x.taken),
+    gpm: x.gpm, score: +x.score.toFixed(1), min: x.min, ...(x.medals.length ? { medals: x.medals } : {})
+  }));
 
   try {
     const page = document.body.innerText;
@@ -119,7 +129,8 @@
         seasonGames: sg, seasonWr: pct(sw, sg), seasonRankGames: r ? r.g : 0, seasonRankWr: r ? pct(r.w, r.g) : null,
         kda: !sg ? null : S.length === 1 ? S[0].kda : +((add('k') + add('a')) / Math.max(1, Math.round(add('d')))).toFixed(2),
         gpm: sg ? Math.round(mean('gpm')) : null, score: sg ? +mean('score').toFixed(1) : null,
-        rankKda: r ? r.kda : null, rankGpm: r ? r.gpm : null, rankScore: r ? +r.score.toFixed(1) : null
+        rankKda: r ? r.kda : null, rankGpm: r ? r.gpm : null, rankScore: r ? +r.score.toFixed(1) : null,
+        detail: { season: detail(S), all: detail(C) }
       });
     }
 
