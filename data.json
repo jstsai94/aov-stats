@@ -1,10 +1,10 @@
 {
-"profile": {"name":"有錢有閒.","currRank":"璀璨傳說 (64 星)","maxRank":"絕世傳說 (101 星)","allGames":"24,927 場","allWr":"67.13%","allRankGames":"6,425 場","allRankWr":"59.69%","seasonGames":"1,070 場","seasonWr":"78.04%","seasonRankGames":"109 場","seasonRankWr":"71.56%","updated":"2027-01-01 19:56"},
+"profile": {"name":"有錢有閒.","currRank":"璀璨傳說 (64 星)","maxRank":"絕世傳說 (101 星)","allGames":"24,929 場","allWr":"67.13%","allRankGames":"6,425 場","allRankWr":"59.69%","seasonGames":"1,072 場","seasonWr":"78.08%","seasonRankGames":"109 場","seasonRankWr":"71.56%","updated":"2027-01-01 21:24"},
 "heroes": [
 {"name":"弗洛倫","hid":"305212","allGames":1294,"allWr":67.1,"allRankGames":383,"allRankWr":62.9,"seasonGames":20,"seasonWr":80,"seasonRankGames":2,"seasonRankWr":50,"kda":3.19,"gpm":716,"score":10,"rankKda":1.38,"rankGpm":692,"rankScore":8.3},
 {"name":"亥犽","hid":"3013213","allGames":903,"allWr":74.9,"allRankGames":193,"allRankWr":66.3,"seasonGames":13,"seasonWr":84.6,"seasonRankGames":0,"seasonRankWr":null,"kda":6.2,"gpm":827,"score":10.8,"rankKda":null,"rankGpm":null,"rankScore":null},
 {"name":"蘇","hid":"301965","allGames":849,"allWr":68.2,"allRankGames":213,"allRankWr":63.4,"seasonGames":16,"seasonWr":68.8,"seasonRankGames":0,"seasonRankWr":null,"kda":3.08,"gpm":722,"score":9.2,"rankKda":null,"rankGpm":null,"rankScore":null},
-{"name":"堇","hid":"301115","allGames":810,"allWr":70.9,"allRankGames":185,"allRankWr":60.5,"seasonGames":41,"seasonWr":82.9,"seasonRankGames":15,"seasonRankWr":80,"kda":5.31,"gpm":913,"score":11.4,"rankKda":5.1,"rankGpm":916,"rankScore":11},
+{"name":"堇","hid":"301115","allGames":812,"allWr":70.9,"allRankGames":185,"allRankWr":60.5,"seasonGames":43,"seasonWr":83.7,"seasonRankGames":15,"seasonRankWr":80,"kda":5.4,"gpm":920,"score":11.5,"rankKda":5.1,"rankGpm":916,"rankScore":11},
 {"name":"葉娜","hid":"301546","allGames":684,"allWr":67.3,"allRankGames":199,"allRankWr":62.3,"seasonGames":15,"seasonWr":86.7,"seasonRankGames":0,"seasonRankWr":null,"kda":3.38,"gpm":735,"score":11.1,"rankKda":null,"rankGpm":null,"rankScore":null},
 {"name":"納克羅斯","hid":"3015016","allGames":660,"allWr":70.2,"allRankGames":187,"allRankWr":59.4,"seasonGames":8,"seasonWr":75,"seasonRankGames":1,"seasonRankWr":100,"kda":5.65,"gpm":886,"score":11.6,"rankKda":3.67,"rankGpm":874,"rankScore":8.8},
 {"name":"卡芬妮","hid":"305244","allGames":568,"allWr":75.7,"allRankGames":78,"allRankWr":66.7,"seasonGames":15,"seasonWr":60,"seasonRankGames":0,"seasonRankWr":null,"kda":3.25,"gpm":803,"score":10,"rankKda":null,"rankGpm":null,"rankScore":null},
