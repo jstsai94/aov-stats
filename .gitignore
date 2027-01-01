@@ -1,0 +1,4 @@
+# 只允許自己的 data.json，其他 JSON（原始檔、朋友的戰績）不上傳
+*.json
+!data.json
+node_modules/

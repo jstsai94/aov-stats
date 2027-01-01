@@ -1,0 +1,27 @@
+# 傳說對決英雄戰績網站
+
+純靜態網站，部署在 GitHub Pages。使用者沒有程式背景，請用繁體中文、白話說明，一次給一個步驟。
+
+## 檔案
+- `index.html`：網頁本體，載入時讀取同資料夾的 `data.json`。
+- `data.json`：戰績資料，由 Chrome 書籤產生，不要手動改數字。
+- `tailwind.css`：編譯好的樣式。改了 `index.html` 的 Tailwind class 之後要重新編譯：
+  `npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o tailwind.css --minify`
+- `tools/bookmarklet.src.js`：書籤原始碼；`tools/bookmarklet.txt`：貼進書籤網址欄的版本。
+  改原始碼後，用 terser 壓成一行，把 `%`、`#`、反引號改成 `%25`、`%23`、`%60`，前面加 `javascript:`。
+
+## 使用者說「更新戰績」時
+1. 確認 `data.json` 相對上次 commit 有變動。沒有的話，請使用者先到 AOV 排行榜按書籤，並存到這個資料夾覆蓋 `data.json`。
+2. 檢查，任何一項不符就停下來說明，不要 push：
+   - 是有效的 JSON，有 `profile` 和 `heroes`。
+   - `profile.name` 是「有錢有閒.」。不是的話，代表存到別人的資料。
+   - `heroes` 數量和 `allGames` 沒有比上一版少。
+   - `allRankGames` 不是全部為 `null`。
+   - 沒有 UID、Acnt ID、信譽、簽名、登入時間。
+3. 只 commit `data.json`，訊息用「更新戰績 YYYY-MM-DD」，日期取自 `profile.updated`，然後 push。
+4. 用兩三句話回報：本季場次與勝率的變化，以及變化最大的英雄。
+
+## 規則
+- 這個 repo 是公開的。不要 commit `aov_full_data.json` 或其他玩家的 JSON。
+- 不要寫自動爬 AOV 排行榜的程式：網站有驗證機制，資料由使用者自己開頁面後按書籤取得。
+- 外觀維持深藍底、金色重點。紅綠只用在勝率變化。

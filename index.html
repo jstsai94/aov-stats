@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>傳說對決英雄戰績</title>
+  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。深藍底、金色重點：上方是玩家段位與四張場次勝率卡，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON。">
+  <link rel="stylesheet" href="./tailwind.css" />
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      background-color: #090F1E;
+      background-image:
+        radial-gradient(circle at 10% 6%, rgba(56, 189, 248, 0.11), transparent 34%),
+        radial-gradient(circle at 90% 8%, rgba(234, 179, 8, 0.10), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.08), transparent 45%);
+      background-attachment: fixed;
+      color: #F1F5F9;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(17, 26, 46, 0.90), rgba(9, 15, 30, 0.94));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .gold-border-glow {
+      border: 1px solid rgba(234, 179, 8, 0.36);
+      box-shadow: 0 0 28px rgba(234, 179, 8, 0.10), inset 0 1px 0 rgba(253, 224, 71, 0.22);
+    }
+
+    .gold-text-gradient {
+      background: linear-gradient(90deg, #FEF08A 0%, #EAB308 55%, #FDE047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* 表格固定表頭與左側英雄欄 */
+    .table-scroll-wrap {
+      max-height: 70vh;
+      overflow: auto;
+    }
+
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      background-color: #0E1629;
+      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.55);
+    }
+
+    tr:hover .sticky-col {
+      background-color: #17233D;
+    }
+
+    .sticky-th-corner {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 35;
+      background-color: #0B1222;
+      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.55);
+    }
+
+    thead tr.col-header th {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background-color: #0F172A;
+    }
+
+    .sort-th {
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sort-th:hover {
+      background-color: #1C2B4A !important;
+      color: #FEF08A;
+    }
+
+    .sort-th.active-sort {
+      background-color: rgba(234, 179, 8, 0.14) !important;
+      color: #FDE047;
+      border-bottom: 2px solid #EAB308;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090F1E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #243452;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3B527E;
+    }
+
+    input[type="range"] {
+      accent-color: #EAB308;
+    }
+
+    /* 光暈是絕對定位，不該撐開名片上方 */
+    .gold-border-glow > .absolute + .relative { margin-top: 0; }
+
+    /* 手機：縮小欄寬，讓核心欄位盡量一眼看完 */
+    @media (max-width: 640px) {
+      main > section { padding: 14px; }
+      table th.sort-th, table td { padding-left: 6px; padding-right: 6px; font-size: 13px; }
+      table th.sort-th { font-size: 11px; }
+      table .sort-th:not(.active-sort) .sort-arrow { display: none; }
+      table .sticky-col, table .sticky-th-corner { min-width: 112px; max-width: 112px; padding-left: 8px; padding-right: 4px; white-space: normal; }
+      table .sticky-col > div { gap: 6px; }
+      table .sticky-col .w-8 { width: 26px; height: 26px; }
+      table td span.rounded-md { padding-left: 4px; padding-right: 4px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-yellow-500/30 selection:text-yellow-200 pb-14">
+
+  <!-- 拖曳檔案覆蓋層 -->
+  <div id="drag-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6 pointer-events-none">
+    <div class="border-2 border-dashed border-yellow-400/80 rounded-3xl px-10 py-12 text-center bg-slate-900/80 shadow-2xl max-w-md w-full">
+      <div class="text-5xl mb-3">📂</div>
+      <h3 class="text-xl font-black text-yellow-300">放開滑鼠即可匯入玩家戰績</h3>
+      <p class="text-sm text-slate-300 mt-2">支援 <code class="text-yellow-200">aov_full_data.json</code> 或舊版英雄陣列 JSON</p>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
+
+    <!-- ==================== 1. 頂部通用玩家名片與 4 張核心 KPI ==================== -->
+    <section class="glass-card gold-border-glow rounded-2xl p-5 sm:p-6 relative overflow-hidden space-y-5">
+      <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-yellow-500/10 blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-20 -bottom-20 w-64 h-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none"></div>
+
+      <!-- 上排：玩家名稱、段位與匯入/重置按鈕 -->
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl p-0.5 bg-gradient-to-br from-yellow-300 via-amber-500 to-sky-500 shadow-lg shadow-yellow-500/15 shrink-0">
+            <div class="w-full h-full rounded-[14px] bg-slate-900 flex items-center justify-center text-2xl font-black"><span id="player-avatar-initial" class="gold-text-gradient"></span></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 id="player-name" class="text-2xl sm:text-3xl font-black tracking-tight text-white">讀取中</h1>
+              <span id="player-hero-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">英雄</span>
+              <span id="data-source-badge" class="hidden px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                匯入的玩家
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900/80 border border-yellow-500/30">
+                <span class="text-xs text-slate-400">目前段位</span>
+                <span id="player-curr-rank" class="text-sm font-bold text-yellow-300">—</span>
+              </div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-700/80">
+                <span class="text-xs text-slate-400">歷史最高</span>
+                <span id="player-max-rank" class="text-sm font-bold text-slate-200">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右上角操作鈕：匯入 JSON + 重置 -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <input type="file" id="json-upload" accept=".json" class="hidden" />
+          <button
+            id="btn-import-json"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-300 text-slate-950 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-yellow-500/20 cursor-pointer"
+          >
+            <span>📂</span> 匯入玩家 JSON
+          </button>
+          <button
+            id="btn-reset-data"
+            type="button"
+            title="回到 data.json 裡的戰績"
+            class="hidden inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+          >
+            <span>↺</span> 回到我的戰績
+          </button>
+        </div>
+      </div>
+
+      <!-- 下排：4 張核心 KPI 卡片 -->
+      <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
+        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
+          <div class="text-xs font-semibold text-slate-400">總場次 &amp; 總勝率</div>
+          <div id="kpi-all-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
+          <div id="kpi-all-games" class="text-xs text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
+          <div class="text-xs font-semibold text-slate-400">總排位 &amp; 排位勝率</div>
+          <div id="kpi-all-rank-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
+          <div id="kpi-all-rank-games" class="text-xs text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
+          <div class="text-xs font-semibold text-slate-400">本季場次 &amp; 本季勝率</div>
+          <div id="kpi-season-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
+          <div id="kpi-season-games" class="text-xs text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
+          <div class="text-xs font-semibold text-slate-400">本季排位 &amp; 排位勝率</div>
+          <div id="kpi-season-rank-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
+          <div id="kpi-season-rank-games" class="text-xs text-slate-400 mt-1">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 精簡篩選列與戰績總表 ==================== -->
+    <section class="glass-card rounded-2xl p-5 space-y-4">
+      <!-- 控制列：模式切換器 + 搜尋 + 最低場次拉桿 -->
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <!-- 模式切換器（全部模式 / 排位賽） -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-950/80 border border-slate-800 self-start">
+          <button
+            id="mode-all"
+            type="button"
+            class="mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20"
+          >
+            全部模式
+          </button>
+          <button
+            id="mode-rank"
+            type="button"
+            class="mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white"
+          >
+            排位賽
+          </button>
+        </div>
+
+        <!-- 搜尋框 + 顯示數量 -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 xl:justify-end">
+          <div class="relative w-full sm:w-64">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="搜尋英雄名稱..."
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-yellow-500/80"
+            />
+            <button id="btn-clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 cursor-pointer">✕</button>
+          </div>
+
+          <span id="filtered-count" class="text-xs sm:text-sm font-bold text-slate-300 bg-slate-900/80 border border-slate-800 px-3.5 py-2 rounded-xl whitespace-nowrap self-start sm:self-auto">
+            顯示 130 / 130 位英雄
+          </span>
+        </div>
+      </div>
+
+      <!-- 最低場次過濾拉桿（快捷鍵僅保留 5 與 10） -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3 bg-slate-950/55 px-4 py-3 rounded-xl border border-slate-800/80">
+        <div class="flex items-center gap-2 shrink-0">
+          <select
+            id="min-games-basis"
+            class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-xs sm:text-sm font-semibold text-slate-200 focus:outline-none focus:border-yellow-500/80 cursor-pointer"
+          >
+            <option value="season">本季場次 ≥</option>
+            <option value="all">總場次 ≥</option>
+          </select>
+          <span id="min-games-display" class="w-10 text-center font-black text-sm text-white bg-slate-900 border border-slate-700 rounded-lg py-1">0</span>
+        </div>
+
+        <div class="flex-1 flex items-center">
+          <input id="min-games-slider" type="range" min="0" max="50" value="0" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- 快捷鍵：只保留 5 與 10 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button data-preset="5" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition">5</button>
+          <button data-preset="10" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition">10</button>
+          <button id="btn-reset-filters" type="button" class="text-xs font-semibold text-slate-400 hover:text-yellow-300 transition cursor-pointer px-2 py-1">
+            清除
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== 3. 點標題 0 延遲排序戰績總表 ==================== -->
+      <div class="rounded-xl border border-slate-800 overflow-hidden bg-slate-950/60">
+        <div class="table-scroll-wrap">
+          <table class="w-full text-left border-collapse text-sm whitespace-nowrap">
+            <thead>
+              <tr class="col-header text-xs font-bold text-slate-300 border-b border-slate-700/80">
+                <th class="sticky-th-corner px-4 py-3 text-left text-slate-300 border-r border-slate-800/90 min-w-[165px]">
+                  英雄
+                </th>
+                <th data-sort="totalGames" class="sort-th px-3.5 py-3 text-right active-sort">總場次 <span class="sort-arrow ml-0.5">▼</span></th>
+                <th data-sort="totalWr" class="sort-th px-3.5 py-3 text-right">總勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonGames" class="sort-th px-3.5 py-3 text-right">本季場次 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonWr" class="sort-th px-3.5 py-3 text-right">本季勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="delta" class="sort-th px-3.5 py-3 text-right border-r border-slate-800/90">勝率變化 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="kda" class="sort-th px-3.5 py-3 text-right">KDA <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="gpm" class="sort-th px-3.5 py-3 text-right">經濟/分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="score" class="sort-th px-4 py-3 text-right">表現分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+              </tr>
+            </thead>
+            <tbody id="hero-table-body" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <p id="data-time" class="text-xs text-slate-400 text-right"></p>
+  </main>
+
+  <script>
+    // ==================== 1. 資料（一律來自同資料夾的 data.json） ====================
+    let home = null;            // 自己的戰績，匯入別人的檔案後可以切回來
+    let playerProfile = {};
+    let heroesData = [];
+
+    const state = {
+      mode: 'all',        // 'all' (全部模式) | 'rank' (排位賽)
+      search: '',
+      minBasis: 'season', // 'season' (本季場次) | 'all' (總場次)
+      minGames: 0,
+      sortKey: 'totalGames',
+      sortDir: 'desc'
+    };
+
+    // ==================== 2. 工具函式 ====================
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200';
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-semibold backdrop-blur-md transition-all duration-300 ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function avatarHtml(h, sizeClass = 'w-9 h-9') {
+      const url = /^\d+$/.test(h.hid || '') ? `https://dl.ops.kgtw.garenanow.com/CHT/HeroHeadPath/${h.hid}.jpg` : '';
+      const ch = esc(h.name ? h.name.charAt(0) : '?');
+      return `
+        <div class="${sizeClass} shrink-0 rounded-full p-0.5 bg-gradient-to-br from-yellow-400/75 to-sky-500/60">
+          ${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-cover rounded-full bg-slate-900" />` : ''}
+          <div class="${url ? 'hidden' : 'flex'} w-full h-full rounded-full bg-slate-800 items-center justify-center text-xs font-black text-yellow-400">${ch}</div>
+        </div>
+      `;
+    }
+
+    function formatWr(val) {
+      if (val === null || val === undefined || isNaN(val)) {
+        return `<span class="text-slate-600">—</span>`;
+      }
+      return `<span class="text-slate-100 font-semibold">${val.toFixed(1)}%</span>`;
+    }
+
+    function formatDelta(val) {
+      if (val === null || val === undefined || isNaN(val)) {
+        return `<span class="text-slate-600">—</span>`;
+      }
+      if (val < 0) {
+        return `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-rose-500/15 text-[#f87171] border border-rose-500/30">${val.toFixed(1)}%</span>`;
+      }
+      const prefix = val > 0 ? '+' : '';
+      return `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-500/15 text-[#4ade80] border border-emerald-500/30">${prefix}${val.toFixed(1)}%</span>`;
+    }
+
+    function formatNum(val, decimals = 0) {
+      if (val === null || val === undefined || isNaN(val)) {
+        return `<span class="text-slate-600">—</span>`;
+      }
+      return `<span class="text-slate-200 font-medium">${decimals > 0 ? val.toFixed(decimals) : Math.round(val).toLocaleString()}</span>`;
+    }
+
+    // ==================== 3. 渲染玩家名片與 4 張核心 KPI ====================
+    function renderPlayerCard(isCustom = false) {
+      document.getElementById('player-name').textContent = playerProfile.name;
+      document.getElementById('player-avatar-initial').textContent = playerProfile.name.charAt(0) || '?';
+      document.getElementById('player-hero-badge').textContent = `${heroesData.length} 位英雄`;
+      document.getElementById('data-source-badge').classList.toggle('hidden', !isCustom);
+      document.getElementById('btn-reset-data').classList.toggle('hidden', !isCustom || !home);
+      document.getElementById('data-time').textContent = playerProfile.updated ? `資料時間 ${playerProfile.updated}` : '';
+      document.getElementById('player-curr-rank').textContent = playerProfile.currRank;
+      document.getElementById('player-max-rank').textContent = playerProfile.maxRank;
+
+      document.getElementById('kpi-all-wr').textContent = playerProfile.allWr;
+      document.getElementById('kpi-all-games').textContent = playerProfile.allGames;
+      document.getElementById('kpi-all-rank-wr').textContent = playerProfile.allRankWr;
+      document.getElementById('kpi-all-rank-games').textContent = playerProfile.allRankGames;
+      document.getElementById('kpi-season-wr').textContent = playerProfile.seasonWr;
+      document.getElementById('kpi-season-games').textContent = playerProfile.seasonGames;
+      document.getElementById('kpi-season-rank-wr').textContent = playerProfile.seasonRankWr;
+      document.getElementById('kpi-season-rank-games').textContent = playerProfile.seasonRankGames;
+    }
+
+    // ==================== 4. 依目前模式映射欄位、篩選與 0 延遲排序 ====================
+    function getMappedRows() {
+      const isRank = state.mode === 'rank';
+      return heroesData.map(h => {
+        const totalGames = isRank ? h.allRankGames : h.allGames;
+        const totalWr = isRank ? h.allRankWr : h.allWr;
+        const seasonGames = isRank ? h.seasonRankGames : h.seasonGames;
+        const seasonWr = isRank ? h.seasonRankWr : h.seasonWr;
+        const delta = (seasonGames > 0 && seasonWr !== null && totalWr !== null)
+          ? +(seasonWr - totalWr).toFixed(1)
+          : null;
+
+        return {
+          name: h.name,
+          hid: h.hid,
+          totalGames,
+          totalWr,
+          seasonGames,
+          seasonWr,
+          delta,
+          kda: isRank ? h.rankKda : h.kda,
+          gpm: isRank ? h.rankGpm : h.gpm,
+          score: isRank ? h.rankScore : h.score
+        };
+      });
+    }
+
+    function getFilteredAndSorted() {
+      let list = getMappedRows();
+
+      // 最低場次過濾拉桿
+      if (state.minGames > 0) {
+        const basisField = state.minBasis === 'season' ? 'seasonGames' : 'totalGames';
+        list = list.filter(row => (row[basisField] || 0) >= state.minGames);
+      }
+
+      // 英雄名稱即時搜尋
+      if (state.search.trim()) {
+        const kw = state.search.trim().toLowerCase();
+        list = list.filter(row => row.name.toLowerCase().includes(kw));
+      }
+
+      // 0 延遲排序（null / 無數據永遠沉底）
+      const key = state.sortKey;
+      const dir = state.sortDir;
+      list.sort((a, b) => {
+        const va = a[key];
+        const vb = b[key];
+        const aEmpty = va === null || va === undefined || isNaN(va);
+        const bEmpty = vb === null || vb === undefined || isNaN(vb);
+        if (aEmpty && bEmpty) return 0;
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        return dir === 'desc' ? vb - va : va - vb;
+      });
+
+      return list;
+    }
+
+    function updateSortHeaderUI() {
+      document.querySelectorAll('.sort-th').forEach(th => {
+        const arrow = th.querySelector('.sort-arrow');
+        if (th.dataset.sort === state.sortKey) {
+          th.classList.add('active-sort');
+          arrow.textContent = state.sortDir === 'desc' ? '▼' : '▲';
+          arrow.classList.remove('opacity-40');
+        } else {
+          th.classList.remove('active-sort');
+          arrow.textContent = '⇅';
+          arrow.classList.add('opacity-40');
+        }
+      });
+    }
+
+    function renderTable() {
+      const list = getFilteredAndSorted();
+      document.getElementById('filtered-count').textContent = `顯示 ${list.length} / ${heroesData.length} 位英雄`;
+      updateSortHeaderUI();
+
+      const tbody = document.getElementById('hero-table-body');
+      if (!list.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-12 text-center text-slate-400 text-sm">
+              找不到符合條件的英雄，請調低場次門檻或清除搜尋關鍵字。
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = list.map(row => `
+        <tr class="hover:bg-slate-800/45 transition-colors">
+          <td class="sticky-col px-4 py-2.5 border-r border-slate-800/90">
+            <div class="flex items-center gap-2.5">
+              ${avatarHtml(row, 'w-8 h-8')}
+              <span class="font-bold text-white">${esc(row.name)}</span>
+            </div>
+          </td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-slate-200">${row.totalGames !== null ? row.totalGames.toLocaleString() : '<span class="text-slate-600">—</span>'}</td>
+          <td class="px-3.5 py-2.5 text-right">${formatWr(row.totalWr)}</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold ${row.seasonGames > 0 ? 'text-white' : 'text-slate-600'}">${row.seasonGames > 0 ? row.seasonGames : '0'}</td>
+          <td class="px-3.5 py-2.5 text-right">${formatWr(row.seasonWr)}</td>
+          <td class="px-3.5 py-2.5 text-right border-r border-slate-800/90">${formatDelta(row.delta)}</td>
+          <td class="px-3.5 py-2.5 text-right">${formatNum(row.kda, 2)}</td>
+          <td class="px-3.5 py-2.5 text-right">${formatNum(row.gpm, 0)}</td>
+          <td class="px-4 py-2.5 text-right">${formatNum(row.score, 1)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== 5. 匯入玩家 JSON 解析器（相容新舊格式） ====================
+    function parseHeroBlocks(text) {
+      // 切割出每一個模式區塊（一般對戰 / 排位賽 / 巔峰賽）
+      const regex = /(一般對戰|排位賽|巔峰賽)([\s\S]*?)(?=(?:一般對戰|排位賽|巔峰賽)|$)/g;
+      let match;
+      let allRankGames = null, allRankWr = null;
+      let seasonGames = 0, seasonWins = 0;
+      let seasonRankGames = 0, seasonRankWins = 0;
+      let sumK = 0, sumD = 0, sumA = 0, blockCount = 0, lastKda = null, sumGpm = 0, sumScore = 0;
+      let rankKda = null, rankGpm = null, rankScore = null;
+
+      while ((match = regex.exec(text)) !== null) {
+        const mode = match[1];
+        const body = match[2];
+        const wb = body.match(/勝場\s*\/\s*敗場：\s*(\d+)\s*\/\s*(\d+)/);
+        if (!wb) continue;
+        const w = parseInt(wb[1], 10);
+        const l = parseInt(wb[2], 10);
+        const g = w + l;
+        if (g <= 0) continue;
+
+        // 判斷此區塊屬於「總賽季資料」(含 對英雄傷害：) 還是「目前賽季資料」(含 輸出： / 表現分)
+        const isTotalSeasonBlock = body.includes('對英雄傷害：') || body.includes('平均評分：');
+
+        if (isTotalSeasonBlock) {
+          if (mode === '排位賽') {
+            allRankGames = g;
+            allRankWr = +((w / g) * 100).toFixed(1);
+          }
+        } else {
+          const kda = parseFloat((body.match(/KDA：\s*([\d.]+)/) || [])[1] || '0');
+          const score = parseFloat((body.match(/表現分\(平均\)：\s*([\d.]+)/) || [])[1] || '0');
+          const gpm = parseFloat((body.match(/每分鐘收入：\s*([\d.]+)/) || [])[1] || '0');
+
+          seasonGames += g;
+          seasonWins += w;
+          // 平均 K/D/A × 場次＝總 K/D/A，跨模式合併時才不會被少場次的高 KDA 拉歪
+          const avg = body.match(/平均 K\/D\/A：\s*([\d.]+)\s*\/\s*([\d.]+)\s*\/\s*([\d.]+)/) || [0, 0, 0, 0];
+          sumK += avg[1] * g;
+          sumD += avg[2] * g;
+          sumA += avg[3] * g;
+          blockCount++;
+          lastKda = kda;
+          sumGpm += gpm * g;
+          sumScore += score * g;
+
+          if (mode === '排位賽') {
+            seasonRankGames += g;
+            seasonRankWins += w;
+            rankKda = kda;
+            rankGpm = gpm;
+            rankScore = score;
+          }
+        }
+      }
+
+      return {
+        allRankGames,
+        allRankWr,
+        seasonGames,
+        seasonWins,
+        seasonWr: seasonGames > 0 ? +((seasonWins / seasonGames) * 100).toFixed(1) : null,
+        seasonRankGames,
+        seasonRankWins,
+        seasonRankWr: seasonRankGames > 0 ? +((seasonRankWins / seasonRankGames) * 100).toFixed(1) : null,
+        kda: blockCount > 1 ? +((sumK + sumA) / Math.max(1, Math.round(sumD))).toFixed(2) : lastKda,
+        gpm: seasonGames > 0 ? Math.round(sumGpm / seasonGames) : null,
+        score: seasonGames > 0 ? +(sumScore / seasonGames).toFixed(1) : null,
+        rankKda,
+        rankGpm,
+        rankScore
+      };
+    }
+
+    function parseUploadedJson(raw) {
+      // 整理過的 data.json：欄位已經算好，直接使用
+      if (raw && raw.profile && Array.isArray(raw.heroes) && raw.heroes.length && raw.heroes[0].name) {
+        return { profile: raw.profile, heroes: raw.heroes };
+      }
+
+      let heroList = [];
+      let profile = {
+        name: '已匯入玩家',
+        currRank: '未提供',
+        maxRank: '未提供',
+        allGames: '—',
+        allWr: '—',
+        allRankGames: '—',
+        allRankWr: '—',
+        seasonGames: '—',
+        seasonWr: '—',
+        seasonRankGames: '—',
+        seasonRankWr: '—'
+      };
+
+      if (Array.isArray(raw)) {
+        heroList = raw;
+      } else if (raw && typeof raw === 'object' && Array.isArray(raw.heroes)) {
+        heroList = raw.heroes;
+
+        if (raw.playerHeader) {
+          const lines = raw.playerHeader.split('\n').map(s => s.trim()).filter(Boolean);
+          const idx = lines.indexOf('玩家資訊');
+          if (idx !== -1 && lines[idx + 1]) profile.name = lines[idx + 1];
+        }
+
+        const t = raw.exportedAt ? new Date(raw.exportedAt) : null;
+        if (t && !isNaN(t)) profile.updated = t.toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 16);
+
+        const rankTab = raw.tabs && raw.tabs['排位資訊'] ? raw.tabs['排位資訊'] : '';
+        if (rankTab) {
+          const cr = rankTab.match(/目前段位：\s*([^\n]+)/);
+          if (cr) profile.currRank = cr[1].trim();
+          const mr = rankTab.match(/歷史最高段位：\s*([^\n]+)/);
+          if (mr) profile.maxRank = mr[1].trim();
+          const sr = rankTab.match(/本賽季排位\(勝場\/總場\)：\s*(\d+)\s*\/\s*(\d+)/);
+          if (sr) {
+            const w = parseInt(sr[1], 10), t = parseInt(sr[2], 10);
+            profile.seasonRankWr = t > 0 ? ((w / t) * 100).toFixed(2) + '%' : '—';
+            profile.seasonRankGames = `${t.toLocaleString()} 場`;
+          }
+        }
+
+        const modeTab = raw.tabs && raw.tabs['模式勝率'] ? raw.tabs['模式勝率'] : '';
+        if (modeTab) {
+          const ar = modeTab.match(/排位賽：\s*(\d+)\s*\/\s*(\d+)\s*\(([\d.]+)%\)/);
+          if (ar) {
+            const t = parseInt(ar[2], 10), wr = parseFloat(ar[3]);
+            profile.allRankWr = wr.toFixed(2) + '%';
+            profile.allRankGames = `${t.toLocaleString()} 場`;
+          }
+        }
+      } else {
+        throw new Error('JSON 格式不符，請上傳書籤下載的戰績檔');
+      }
+
+      const nameCount = {};
+      const parsedHeroes = [];
+      let sumAllG = 0, sumAllW = 0;
+      let sumSeasonG = 0, sumSeasonW = 0;
+      let sumAllRankG = 0, sumAllRankW = 0;
+      let sumSeasonRankG = 0, sumSeasonRankW = 0;
+
+      for (const item of heroList) {
+        if (!item || typeof item.text !== 'string') continue;
+        const text = item.text;
+        const firstLine = text.split('\n')[0].trim();
+        let baseName = firstLine.split('總場次：')[0].trim();
+        if (!baseName) continue;
+
+        nameCount[baseName] = (nameCount[baseName] || 0) + 1;
+        const name = nameCount[baseName] > 1 ? `${baseName}(${nameCount[baseName]})` : baseName;
+
+        const imgMatch = (item.img || '').match(/HeroHeadPath\/(\d+)\.jpg/);
+        const hid = imgMatch ? imgMatch[1] : '';
+
+        const allGames = parseInt((text.match(/總場次：(\d+)/) || [])[1] || '0', 10);
+        const allWr = parseFloat((text.match(/總勝率：([\d.]+)%/) || [])[1] || '0');
+        const wbMatch = text.match(/勝敗場：(\d+)\s*-\s*(\d+)/);
+        const allWins = wbMatch ? parseInt(wbMatch[1], 10) : Math.round(allGames * allWr / 100);
+
+        const blocks = parseHeroBlocks(text);
+
+        sumAllG += allGames;
+        sumAllW += allWins;
+        sumSeasonG += blocks.seasonGames;
+        sumSeasonW += blocks.seasonWins;
+        if (blocks.allRankGames) {
+          sumAllRankG += blocks.allRankGames;
+          sumAllRankW += Math.round(blocks.allRankGames * (blocks.allRankWr || 0) / 100);
+        }
+        sumSeasonRankG += blocks.seasonRankGames;
+        sumSeasonRankW += blocks.seasonRankWins;
+
+        parsedHeroes.push({
+          name,
+          hid,
+          allGames,
+          allWr: +allWr.toFixed(1),
+          allRankGames: blocks.allRankGames,
+          allRankWr: blocks.allRankWr,
+          seasonGames: blocks.seasonGames,
+          seasonWr: blocks.seasonWr,
+          seasonRankGames: blocks.seasonRankGames,
+          seasonRankWr: blocks.seasonRankWr,
+          kda: blocks.kda,
+          gpm: blocks.gpm,
+          score: blocks.score,
+          rankKda: blocks.rankKda,
+          rankGpm: blocks.rankGpm,
+          rankScore: blocks.rankScore
+        });
+      }
+
+      if (!parsedHeroes.length) throw new Error('檔案中找不到任何英雄數據');
+
+      // 補齊帳號級 KPI（若原始 JSON 未提供排位/模式分頁，則自動由英雄加總推算）
+      if (sumAllG > 0) {
+        profile.allGames = `${sumAllG.toLocaleString()} 場`;
+        profile.allWr = `${((sumAllW / sumAllG) * 100).toFixed(2)}%`;
+      }
+      if (sumSeasonG > 0) {
+        profile.seasonGames = `${sumSeasonG.toLocaleString()} 場`;
+        profile.seasonWr = `${((sumSeasonW / sumSeasonG) * 100).toFixed(2)}%`;
+      }
+      if (profile.allRankGames === '—' && sumAllRankG > 0) {
+        profile.allRankGames = `${sumAllRankG.toLocaleString()} 場`;
+        profile.allRankWr = `${((sumAllRankW / sumAllRankG) * 100).toFixed(2)}%`;
+      }
+      if (profile.seasonRankGames === '—' && sumSeasonRankG > 0) {
+        profile.seasonRankGames = `${sumSeasonRankG.toLocaleString()} 場`;
+        profile.seasonRankWr = `${((sumSeasonRankW / sumSeasonRankG) * 100).toFixed(2)}%`;
+      }
+
+      return { profile, heroes: parsedHeroes };
+    }
+
+    function show(data, isCustom) {
+      playerProfile = data.profile;
+      heroesData = data.heroes;
+      renderPlayerCard(isCustom);
+      renderTable();
+    }
+
+    function applyImportedData(json) {
+      const data = parseUploadedJson(json);
+      // 書籤檔沒有單一英雄的總排位；匯入的是同一位玩家時，沿用 data.json 裡的數字
+      if (home && data.profile.name === home.profile.name) {
+        const base = new Map(home.heroes.map(h => [h.hid, h]));
+        data.heroes.forEach(h => {
+          const b = base.get(h.hid);
+          if (h.allRankGames === null && b) { h.allRankGames = b.allRankGames; h.allRankWr = b.allRankWr; }
+        });
+      }
+      show(data, true);
+    }
+
+    function handleJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const json = JSON.parse(ev.target.result);
+          applyImportedData(json);
+          showToast(`已匯入「${playerProfile.name}」的戰績（共 ${heroesData.length} 位英雄）`);
+        } catch (err) {
+          showToast(`匯入失敗：${err instanceof SyntaxError ? '這不是有效的 JSON 檔' : err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== 6. UI 同步、初始化與事件綁定 ====================
+    function syncFilterUI() {
+      const isRank = state.mode === 'rank';
+      document.getElementById('mode-all').className = !isRank
+        ? 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20'
+        : 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white';
+      document.getElementById('mode-rank').className = isRank
+        ? 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20'
+        : 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white';
+
+      const searchEl = document.getElementById('search-input');
+      searchEl.value = state.search;
+      document.getElementById('btn-clear-search').classList.toggle('hidden', !state.search);
+
+      document.getElementById('min-games-basis').value = state.minBasis;
+      document.getElementById('min-games-slider').value = state.minGames;
+      document.getElementById('min-games-display').textContent = state.minGames;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = parseInt(btn.dataset.preset, 10) === state.minGames;
+        btn.className = active
+          ? 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-yellow-500 text-slate-950 cursor-pointer transition'
+          : 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition';
+      });
+    }
+
+    async function initDataSource() {
+      try {
+        const res = await fetch('./data.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.status);
+        home = parseUploadedJson(await res.json());
+        show(home, false);
+      } catch (e) {
+        document.getElementById('player-name').textContent = '尚未載入戰績';
+        showToast('讀不到同資料夾的 data.json，請按「匯入玩家 JSON」選擇檔案', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      syncFilterUI();
+      initDataSource();
+
+      // 模式切換（全部模式 / 排位賽）
+      document.getElementById('mode-all').addEventListener('click', () => {
+        state.mode = 'all';
+        syncFilterUI();
+        renderTable();
+      });
+      document.getElementById('mode-rank').addEventListener('click', () => {
+        state.mode = 'rank';
+        syncFilterUI();
+        renderTable();
+      });
+
+      // 點擊欄位標題 0 延遲排序
+      document.querySelectorAll('.sort-th').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+          } else {
+            state.sortKey = key;
+            state.sortDir = 'desc';
+          }
+          renderTable();
+        });
+      });
+
+      // 搜尋框
+      const searchInput = document.getElementById('search-input');
+      searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        document.getElementById('btn-clear-search').classList.toggle('hidden', !state.search);
+        renderTable();
+      });
+      document.getElementById('btn-clear-search').addEventListener('click', () => {
+        state.search = '';
+        syncFilterUI();
+        renderTable();
+      });
+
+      // 最低場次過濾拉桿與快捷鍵（僅 5 與 10）
+      document.getElementById('min-games-basis').addEventListener('change', (e) => {
+        state.minBasis = e.target.value;
+        renderTable();
+      });
+      document.getElementById('min-games-slider').addEventListener('input', (e) => {
+        state.minGames = parseInt(e.target.value, 10);
+        syncFilterUI();
+        renderTable();
+      });
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.preset, 10);
+          state.minGames = state.minGames === val ? 0 : val;
+          syncFilterUI();
+          renderTable();
+        });
+      });
+
+      // 清除篩選條件
+      document.getElementById('btn-reset-filters').addEventListener('click', () => {
+        state.search = '';
+        state.minBasis = 'season';
+        state.minGames = 0;
+        state.sortKey = 'totalGames';
+        state.sortDir = 'desc';
+        syncFilterUI();
+        renderTable();
+      });
+
+      // 回到自己的戰績
+      document.getElementById('btn-reset-data').addEventListener('click', () => { if (home) show(home, false); });
+
+      // 檔案上傳按鈕
+      const fileInput = document.getElementById('json-upload');
+      document.getElementById('btn-import-json').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        handleJsonFile(e.target.files[0]);
+        fileInput.value = '';
+      });
+
+      // 全頁拖曳匯入 JSON
+      let dragCounter = 0;
+      const overlay = document.getElementById('drag-overlay');
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        overlay.classList.remove('hidden');
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          overlay.classList.add('hidden');
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        overlay.classList.add('hidden');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleJsonFile(file);
+      });
+    });
+  </script>
+</body>
+</html>
