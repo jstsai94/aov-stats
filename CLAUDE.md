@@ -10,6 +10,8 @@
 - `tools/bookmarklet.src.js`：書籤原始碼；`tools/bookmarklet.txt`：貼進書籤網址欄的版本。
   改原始碼後，用 terser 壓成一行，把 `%`、`#`、反引號改成 `%25`、`%23`、`%60`，前面加 `javascript:`。
 - `data.json` 每位英雄的 `detail`：點開英雄時顯示的細節，`season` 是本季、`all` 是生涯，每個模式一筆，`dmg` 輸出和 `taken` 承傷是場均。舊資料沒有這個欄位，網頁會提示重抓。
+- `更新網站.bat`：使用者自己點兩下更新用，會呼叫 `tools/update.ps1` 檢查 `data.json`、只 commit 這個檔案並 push。檢查規則和下面第 2 點相同，改其中一邊時另一邊也要改；書籤新增輸出欄位時，也要加進它的允許欄位清單。
+  `update.ps1` 必須存成有 BOM 的 UTF-8，否則中文會變亂碼。使用者可能已經自己更新過，所以動手前先看 `git log`。
 
 ## 使用者說「更新戰績」時
 1. 確認 `data.json` 相對上次 commit 有變動。沒有的話，請使用者先到 AOV 排行榜按書籤，並存到這個資料夾覆蓋 `data.json`。
