@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>傳說對決英雄戰績</title>
-  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON。">
+  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON，並排比較最多 3 位玩家的勝率。">
   <link rel="stylesheet" href="./tailwind.css" />
   <!-- 數字用 Barlow Condensed，中文用 Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -126,6 +126,26 @@
     .detail .mode-head { color: #C2C9F0; border-top: 0; }
     .detail .note { grid-column: 1 / -1; color: #A9B2E3; font-size: 15px; }
 
+    /* ---------- 玩家比較 ---------- */
+    .cmp-sum { width: 100%; table-layout: fixed; font-size: 18px; }
+    .cmp-sum th, .cmp-sum td { padding: 9px 8px; text-align: center; vertical-align: middle; border-bottom: 1px solid #474C8A; overflow-wrap: anywhere; }
+    .cmp-sum tr:hover td { background: none; }
+    .cmp-sum tr > :first-child { width: 22%; text-align: left; padding-left: 0; font-weight: 400; color: #A9B2E3; }
+    .cmp-sum .who { font-size: 24px; font-weight: 700; color: #fff; line-height: 1.2; }
+    .cmp-sum small, .cmp-table small { display: block; font-size: 14px; font-weight: 400; color: #A9B2E3; }
+    .cmp-remove { font-size: 14px; font-weight: 400; color: #A9B2E3; padding: 4px 8px; cursor: pointer; }
+    .cmp-remove:hover { color: #fff; }
+    .best { color: var(--gold); font-weight: 700; }
+    .cmp-table { width: 100%; table-layout: fixed; font-size: 18px; }
+    .cmp-table th:first-child { width: 30%; }
+    .cmp-table th { padding: 0; font-weight: 500; color: #A9B2E3; }
+    .cmp-table th button { width: 100%; padding: 12px 14px; text-align: right; cursor: pointer; overflow-wrap: anywhere; }
+    .cmp-table th:first-child button { text-align: left; }
+    .cmp-table th button:hover { color: #FBF3DC; }
+    .cmp-table th.active-sort { background-color: #4B4768; color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
+    .cmp-table td { padding: 8px 14px; text-align: right; line-height: 1.25; }
+    .cmp-table td:first-child { text-align: left; }
+
     .avatar { border: 2px solid #B8924A; background: #1E1E45; }
 
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -144,6 +164,15 @@
       .sticky-col > div { gap: 7px; }
       .sticky-col .avatar { width: 30px; height: 30px; }
       .sticky-col .hero-name { font-size: 14px; }
+      .cmp-sum { font-size: 15px; }
+      .cmp-sum th, .cmp-sum td { padding: 8px 4px; }
+      .cmp-sum .who { font-size: 17px; }
+      .cmp-sum small, .cmp-table small { font-size: 12px; }
+      .cmp-table { font-size: 16px; }
+      .cmp-table th { padding: 0 !important; }
+      .cmp-table th:first-child { width: 124px; }
+      .cmp-table th button { padding: 10px 6px; }
+      .cmp-table.three .gap-col { display: none; }
     }
 
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -164,6 +193,7 @@
 
   <main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
 
+    <div id="solo-view" class="space-y-5">
     <!-- ==================== 1. 玩家名片與 4 個核心 KPI ==================== -->
     <section class="panel p-5 sm:p-7 space-y-6">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
@@ -180,8 +210,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <input type="file" id="json-upload" accept=".json" class="hidden" />
+          <input type="file" id="json-upload" accept=".json" multiple class="hidden" />
           <button id="btn-import-json" type="button" class="btn px-5 py-2.5 text-base font-semibold">匯入玩家 JSON</button>
+          <button id="btn-compare" type="button" class="btn px-5 py-2.5 text-base font-semibold">比較玩家</button>
           <button id="btn-reset-data" type="button" title="回到 data.json 裡的戰績" class="hidden field px-4 py-2.5 text-base font-semibold cursor-pointer">回到我的戰績</button>
         </div>
       </div>
@@ -277,6 +308,49 @@
     </section>
 
     <p id="data-time" class="text-base text-slate-200 text-right"></p>
+    </div>
+
+    <!-- ==================== 4. 玩家比較（最多 3 人） ==================== -->
+    <div id="compare-view" class="hidden space-y-5">
+      <section class="panel p-5 sm:p-7 space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <h1 class="title text-4xl sm:text-5xl font-bold">玩家比較</h1>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-cmp-add" type="button" class="btn px-5 py-2.5 text-base font-semibold">加入玩家 JSON</button>
+            <button id="btn-cmp-close" type="button" class="field px-4 py-2.5 text-base font-semibold cursor-pointer">回到單人戰績</button>
+          </div>
+        </div>
+        <div class="rule"></div>
+        <div id="cmp-summary"></div>
+      </section>
+
+      <section id="cmp-heroes">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div class="flex" role="group" aria-label="模式">
+            <button data-cmp-mode="all" type="button" class="mode-btn">全部模式</button>
+            <button data-cmp-mode="rank" type="button" class="mode-btn">排位賽</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 md:pb-2">
+            <select id="cmp-period" aria-label="比較期間" class="field px-3 py-2 text-base cursor-pointer">
+              <option value="all">生涯</option>
+              <option value="season">本季</option>
+            </select>
+            <select id="cmp-min" aria-label="每人最低場次" class="field px-3 py-2 text-base cursor-pointer">
+              <option value="0">場次不限</option>
+              <option value="1">每人至少 1 場</option>
+              <option value="5">每人至少 5 場</option>
+              <option value="10">每人至少 10 場</option>
+              <option value="30">每人至少 30 場</option>
+              <option value="100">每人至少 100 場</option>
+            </select>
+            <input id="cmp-search" type="text" placeholder="搜尋英雄" aria-label="搜尋英雄" class="field flex-1 md:w-60 px-3 py-2 text-base placeholder-slate-500" />
+          </div>
+        </div>
+        <div class="rule mt-3 md:mt-0"></div>
+        <p id="cmp-tally" class="py-4 text-lg text-slate-200"></p>
+        <div class="table-scroll-wrap"><table id="cmp-table" class="cmp-table"></table></div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -760,7 +834,7 @@
       renderTable();
     }
 
-    function applyImportedData(json) {
+    function readPlayer(json) {
       const data = parseUploadedJson(json);
       // 書籤檔沒有單一英雄的總排位；匯入的是同一位玩家時，沿用 data.json 裡的數字
       if (home && data.profile.name === home.profile.name) {
@@ -770,22 +844,172 @@
           if (h.allRankGames === null && b) { h.allRankGames = b.allRankGames; h.allRankWr = b.allRankWr; }
         });
       }
-      show(data, true);
+      return data;
     }
 
-    function handleJsonFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
+    // 單人畫面選一個檔：換成那位玩家。在比較畫面，或一次選多個檔：加入比較
+    async function handleJsonFiles(files) {
+      const list = [...(files || [])];
+      if (!list.length) return;
+      const comparing = cmp.on || list.length > 1;
+      if (comparing && !cmp.on) openCompare(false);
+      for (const file of list) {
         try {
-          const json = JSON.parse(ev.target.result);
-          applyImportedData(json);
-          showToast(`已匯入「${playerProfile.name}」的戰績（共 ${heroesData.length} 位英雄）`);
+          const data = readPlayer(JSON.parse(await file.text()));
+          if (comparing) {
+            if (data.profile.name === '已匯入玩家') data.profile.name = file.name.replace(/\.json$/i, '');
+            addPlayer(data);
+          } else {
+            show(data, true);
+            showToast(`已匯入「${playerProfile.name}」的戰績（共 ${heroesData.length} 位英雄）`);
+          }
         } catch (err) {
-          showToast(`匯入失敗：${err instanceof SyntaxError ? '這不是有效的 JSON 檔' : err.message}`, 'error');
+          showToast(`${file.name} 匯入失敗：${err instanceof SyntaxError ? '這不是有效的 JSON 檔' : err.message}`, 'error');
         }
+      }
+      if (comparing) renderCompare();
+    }
+
+    // ==================== 玩家比較（資料只留在瀏覽器，不會上傳） ====================
+    const CMP_MAX = 3;
+    const cmp = { on: false, players: [], mode: 'all', period: 'all', min: 10, search: '', sort: 'total', dir: 'desc' };
+
+    // 頭像 ID 後段是造型，每個人可能不同；第 3～5 碼才是英雄編號，用它來對同一位英雄
+    const heroCode = h => /^30\d{4,}$/.test(h.hid || '') ? h.hid.slice(2, 5) : h.name;
+
+    function addPlayer(data) {
+      const same = cmp.players.findIndex(p => p.profile.name === data.profile.name);
+      if (same < 0 && cmp.players.length >= CMP_MAX) throw new Error(`最多比較 ${CMP_MAX} 位玩家，請先移除一位`);
+      const player = { profile: data.profile, heroes: new Map(data.heroes.map(h => [heroCode(h), { ...h, name: heroName(h) }])) };
+      if (same < 0) cmp.players.push(player); else cmp.players[same] = player;
+    }
+
+    // 正在看匯入的玩家時按「比較玩家」，會連他一起帶進來
+    function openCompare(withCurrent = true) {
+      cmp.on = true;
+      if (!cmp.players.length && home) addPlayer(home);
+      if (withCurrent && heroesData.length && home && playerProfile.name !== home.profile.name) {
+        try { addPlayer({ profile: playerProfile, heroes: heroesData }); } catch (e) { showToast(e.message, 'error'); }
+      }
+      document.getElementById('solo-view').classList.add('hidden');
+      document.getElementById('compare-view').classList.remove('hidden');
+      renderCompare();
+      scrollTo(0, 0);
+    }
+
+    function closeCompare() {
+      cmp.on = false;
+      document.getElementById('compare-view').classList.add('hidden');
+      document.getElementById('solo-view').classList.remove('hidden');
+      fitDetail();
+    }
+
+    // 唯一最高的那一位；平手或只有一個人有數字時是 -1
+    function bestIndex(values) {
+      const ok = values.filter(v => v !== null);
+      if (ok.length < 2) return -1;
+      const max = Math.max(...ok);
+      return ok.filter(v => v === max).length === 1 ? values.indexOf(max) : -1;
+    }
+
+    function renderCompareSummary() {
+      const ps = cmp.players;
+      const wrOf = v => Number.isFinite(parseFloat(v)) ? parseFloat(v) : null;
+      const textRow = (label, key) => `<tr><th scope="row">${label}</th>${ps.map(p => `<td>${esc(p.profile[key] || '—')}</td>`).join('')}</tr>`;
+      const wrRow = (label, wr, games) => {
+        const vals = ps.map(p => wrOf(p.profile[wr])), best = bestIndex(vals);
+        return `<tr><th scope="row">${label}</th>${ps.map((p, i) => `<td><span class="${i === best ? 'best' : 'font-semibold'}">${vals[i] === null ? '—' : vals[i].toFixed(1) + '%'}</span><small>${esc(p.profile[games] || '—')}</small></td>`).join('')}</tr>`;
       };
-      reader.readAsText(file);
+      document.getElementById('cmp-summary').innerHTML = (ps.length ? `<table class="cmp-sum"><tbody>
+        <tr><td></td>${ps.map((p, i) => `<th scope="col"><div class="who">${esc(p.profile.name)}</div><button type="button" class="cmp-remove" data-remove="${i}" aria-label="移除 ${esc(p.profile.name)}">移除</button></th>`).join('')}</tr>
+        ${textRow('目前段位', 'currRank')}${textRow('歷史最高', 'maxRank')}
+        ${wrRow('總勝率', 'allWr', 'allGames')}${wrRow('總排位勝率', 'allRankWr', 'allRankGames')}
+        ${wrRow('本季勝率', 'seasonWr', 'seasonGames')}${wrRow('本季排位勝率', 'seasonRankWr', 'seasonRankGames')}
+        ${textRow('資料時間', 'updated')}</tbody></table>` : '')
+        + (ps.length < 2 ? '<p class="text-lg text-slate-200 mt-3">再加入一位玩家就能比較，最多 3 位。先到對方的「玩家資訊」頁按書籤存檔，再按「加入玩家 JSON」選那個檔案，可以一次選多個。檔案只會在你的瀏覽器裡讀取，不會公開。</p>' : '');
+      document.getElementById('btn-cmp-add').classList.toggle('hidden', ps.length >= CMP_MAX);
+    }
+
+    function getCompareRows() {
+      const gKey = { all: { all: 'allGames', season: 'seasonGames' }, rank: { all: 'allRankGames', season: 'seasonRankGames' } }[cmp.mode][cmp.period];
+      const wKey = gKey.replace('Games', 'Wr');
+      const codes = new Set(cmp.players.flatMap(p => [...p.heroes.keys()]));
+      const rows = [];
+      for (const code of codes) {
+        const own = cmp.players.map(p => p.heroes.get(code));
+        const games = own.map(h => +(h && h[gKey]) || 0);
+        if (cmp.min ? games.some(g => g < cmp.min) : !games.some(g => g > 0)) continue;
+        const wr = own.map((h, i) => games[i] && h[wKey] !== null && Number.isFinite(+h[wKey]) ? +h[wKey] : null);
+        const ok = wr.filter(v => v !== null), hero = own.find(Boolean);
+        rows.push({ name: hero.name, hid: hero.hid, games, wr, best: bestIndex(wr), total: games.reduce((a, b) => a + b, 0), gap: ok.length > 1 ? +(Math.max(...ok) - Math.min(...ok)).toFixed(1) : null });
+      }
+      return rows;
+    }
+
+    function renderCompareHeroes() {
+      const ps = cmp.players;
+      document.getElementById('cmp-heroes').classList.toggle('hidden', ps.length < 2);
+      if (ps.length < 2) return;
+      document.querySelectorAll('[data-cmp-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cmpMode === cmp.mode));
+      document.getElementById('cmp-period').value = cmp.period;
+      document.getElementById('cmp-min').value = cmp.min;
+
+      const all = getCompareRows();
+      const ties = all.filter(r => r.gap === 0 || (r.gap !== null && r.best < 0)).length;
+      document.getElementById('cmp-tally').innerHTML = all.length
+        ? `符合條件的英雄 ${all.length} 位，勝率最高的是：${ps.map((p, i) => `${esc(p.profile.name)} <span class="font-semibold text-gold-200">${all.filter(r => r.best === i).length}</span> 位`).join('、')}${ties ? `，平手 ${ties} 位` : ''}`
+        : '';
+
+      const val = r => cmp.sort === 'total' ? r.total : cmp.sort === 'gap' ? r.gap : r.wr[+cmp.sort];
+      const kw = cmp.search.trim().toLowerCase();
+      const list = all.filter(r => !kw || r.name.toLowerCase().includes(kw)).sort((a, b) => {
+        const x = val(a), y = val(b);
+        if (x === null || y === null) return (x === null) - (y === null);
+        return (cmp.dir === 'desc' ? y - x : x - y) || b.total - a.total;
+      });
+      const th = (key, label, cls = '') => {
+        const on = cmp.sort === key;
+        return `<th scope="col" class="${cls}${on ? ' active-sort' : ''}" aria-sort="${on ? (cmp.dir === 'desc' ? 'descending' : 'ascending') : 'none'}"><button type="button" data-cmp-sort="${key}">${label}${on ? (cmp.dir === 'desc' ? ' ▼' : ' ▲') : ''}</button></th>`;
+      };
+      const table = document.getElementById('cmp-table');
+      table.classList.toggle('three', ps.length > 2);
+      table.innerHTML = `<thead><tr>${th('total', '英雄（合計場次）', 'sticky-th-corner')}${ps.map((p, i) => th(String(i), esc(p.profile.name))).join('')}${th('gap', '勝率差距', 'gap-col')}</tr></thead><tbody>${list.map(r => `<tr>
+        <td class="sticky-col"><div class="flex items-center gap-2.5">${avatarHtml(r)}<span class="hero-name text-lg leading-tight font-medium text-white">${nameHtml(r.name)}</span></div></td>
+        ${r.wr.map((w, i) => `<td><span class="${i === r.best ? 'best' : 'text-slate-200'}">${w === null ? '—' : w.toFixed(1) + '%'}</span><small>${r.games[i].toLocaleString()} 場</small></td>`).join('')}
+        <td class="gap-col text-slate-200">${r.gap === null ? '—' : r.gap.toFixed(1)}</td></tr>`).join('') || `<tr><td colspan="${ps.length + 2}" class="py-12 text-slate-300">沒有符合條件的英雄，請調低場次門檻或清除搜尋。</td></tr>`}</tbody>`;
+    }
+
+    function renderCompare() {
+      renderCompareSummary();
+      renderCompareHeroes();
+    }
+
+    function bindCompare() {
+      const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
+      on('btn-compare', 'click', () => openCompare());
+      on('btn-cmp-close', 'click', closeCompare);
+      on('btn-cmp-add', 'click', () => document.getElementById('json-upload').click());
+      on('cmp-summary', 'click', e => {
+        const b = e.target.closest('[data-remove]');
+        if (!b) return;
+        cmp.players.splice(+b.dataset.remove, 1);
+        cmp.sort = 'total';
+        cmp.dir = 'desc';
+        renderCompare();
+      });
+      document.querySelectorAll('[data-cmp-mode]').forEach(b => b.addEventListener('click', () => { cmp.mode = b.dataset.cmpMode; renderCompareHeroes(); }));
+      on('cmp-period', 'change', e => { cmp.period = e.target.value; renderCompareHeroes(); });
+      on('cmp-min', 'change', e => { cmp.min = +e.target.value; renderCompareHeroes(); });
+      on('cmp-search', 'input', e => { cmp.search = e.target.value; renderCompareHeroes(); });
+      on('cmp-table', 'click', e => {
+        const b = e.target.closest('[data-cmp-sort]');
+        if (!b) return;
+        const key = b.dataset.cmpSort;
+        cmp.dir = cmp.sort === key && cmp.dir === 'desc' ? 'asc' : 'desc';
+        cmp.sort = key;
+        renderCompareHeroes();
+        document.querySelector(`[data-cmp-sort="${key}"]`).focus({ preventScroll: true });
+      });
     }
 
     // ==================== 6. UI 同步、初始化與事件綁定 ====================
@@ -902,6 +1126,8 @@
         renderTable();
       });
 
+      bindCompare();
+
       // 回到自己的戰績
       document.getElementById('btn-reset-data').addEventListener('click', () => { if (home) show(home, false); });
 
@@ -909,7 +1135,7 @@
       const fileInput = document.getElementById('json-upload');
       document.getElementById('btn-import-json').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', (e) => {
-        handleJsonFile(e.target.files[0]);
+        handleJsonFiles([...e.target.files]);
         fileInput.value = '';
       });
 
@@ -934,8 +1160,7 @@
         e.preventDefault();
         dragCounter = 0;
         overlay.classList.add('hidden');
-        const file = e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) handleJsonFile(file);
+        handleJsonFiles(e.dataTransfer.files);
       });
     });
   </script>

@@ -4,6 +4,8 @@
 
 ## 檔案
 - `index.html`：網頁本體，載入時讀取同資料夾的 `data.json`。
+  「比較玩家」可並排最多 3 人的勝率，資料只在瀏覽器裡讀取，重新整理就清空。勝率最高的用金色，不用紅綠。
+  對同一位英雄要用頭像 ID 第 3～5 碼（`heroCode`），不能用整個 ID，後段是造型，每個人可能不同。
 - `data.json`：戰績資料，由 Chrome 書籤產生，不要手動改數字。
 - `tailwind.css`：編譯好的樣式。改了 `index.html` 的 Tailwind class 之後要重新編譯：
   `npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o tailwind.css --minify`
