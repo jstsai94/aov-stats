@@ -4,139 +4,143 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>傳說對決英雄戰績</title>
-  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。深藍底、金色重點：上方是玩家段位與四張場次勝率卡，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON。">
+  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON。">
   <link rel="stylesheet" href="./tailwind.css" />
-  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <!-- 數字用 Barlow Condensed，中文用 Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
 
   <style>
+    :root {
+      --table: #2E3063;        /* 表格底色。固定表頭與英雄欄必須用不透明的同色，捲動時字才不會透出來 */
+      --table-hover: #3A3E7A;
+      --line: #474C8A;
+      --gold: #E9CF92;
+      --up: #6FE0A0;
+      --down: #FF8F97;
+    }
+
     body {
-      background-color: #090F1E;
-      background-image:
-        radial-gradient(circle at 10% 6%, rgba(56, 189, 248, 0.11), transparent 34%),
-        radial-gradient(circle at 90% 8%, rgba(234, 179, 8, 0.10), transparent 36%),
-        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.08), transparent 45%);
-      background-attachment: fixed;
-      color: #F1F5F9;
-      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background: #33366C;
+      color: #E9ECFD;
+      font-family: 'Barlow Condensed', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      font-variant-numeric: tabular-nums;
     }
 
-    .glass-card {
-      background: linear-gradient(145deg, rgba(17, 26, 46, 0.90), rgba(9, 15, 30, 0.94));
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    /* 背景固定在視窗：上深下亮的靛紫漸層，加上很淡的菱角切面 */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(118deg, transparent 0 11%, rgba(160, 174, 255, 0.07) 11% 17%, transparent 17% 100%),
+        linear-gradient(62deg, transparent 0 20%, rgba(160, 174, 255, 0.05) 20% 29%, transparent 29% 100%),
+        linear-gradient(128deg, transparent 0 77%, rgba(200, 208, 255, 0.06) 77% 81%, transparent 81% 100%),
+        radial-gradient(ellipse 70% 34% at 30% 104%, rgba(132, 152, 255, 0.6), transparent 70%),
+        linear-gradient(180deg, #2B2A5B 0%, #34376D 45%, #47508B 82%, #5867AC 100%);
     }
 
-    .gold-border-glow {
-      border: 1px solid rgba(234, 179, 8, 0.36);
-      box-shadow: 0 0 28px rgba(234, 179, 8, 0.10), inset 0 1px 0 rgba(253, 224, 71, 0.22);
+    .title { color: var(--gold); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+
+    .panel { background: linear-gradient(180deg, rgba(37, 38, 83, 0.72), rgba(37, 38, 83, 0.42)); }
+
+    /* 兩端帶菱形的分隔線 */
+    .rule { position: relative; height: 1px; background: #5C62A3; }
+    .rule::before, .rule::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      width: 5px;
+      height: 5px;
+      background: #7C84C8;
+      transform: rotate(45deg);
+    }
+    .rule::before { left: 0; }
+    .rule::after { right: 0; }
+
+    /* 勝率環：缺口朝下的 270 度弧 */
+    .gauge { position: relative; width: 116px; height: 116px; flex: none; display: grid; place-items: center; }
+    .gauge::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 225deg, #F3D56B calc(var(--p, 0) * 2.7deg), #23234F 0 270deg, transparent 0);
+      -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+      mask: radial-gradient(closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
     }
 
-    .gold-text-gradient {
-      background: linear-gradient(90deg, #FEF08A 0%, #EAB308 55%, #FDE047 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    /* 模式分頁：選中時金色底線，往上透出金光 */
+    .mode-btn { position: relative; padding: 10px 24px; font-size: 17px; font-weight: 500; color: #A9B2E3; cursor: pointer; }
+    .mode-btn:hover { color: #E9ECFD; }
+    .mode-btn[aria-pressed="true"] {
+      color: #FBF3DC;
+      font-weight: 700;
+      background: linear-gradient(0deg, rgba(233, 207, 146, 0.34), transparent 75%);
+      box-shadow: inset 0 -3px 0 var(--gold);
     }
 
-    /* 表格固定表頭與左側英雄欄 */
-    .table-scroll-wrap {
-      max-height: 70vh;
-      overflow: auto;
-    }
+    .field { background: #262652; border: 1px solid #4D518C; color: #D8DDF8; }
+    .field:focus { outline: none; border-color: var(--gold); }
 
-    .sticky-col {
-      position: sticky;
-      left: 0;
-      z-index: 15;
-      background-color: #0E1629;
-      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.55);
-    }
+    .btn { background: linear-gradient(180deg, #6577D2, #4E5CB2); border: 1px solid #7C8BE0; color: #fff; cursor: pointer; }
+    .btn:hover { background: linear-gradient(180deg, #7384DC, #5868C0); }
 
-    tr:hover .sticky-col {
-      background-color: #17233D;
-    }
+    .preset-btn { background: #262652; border: 1px solid #4D518C; color: #C2C9F0; cursor: pointer; }
+    .preset-btn[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #2B2A5B; }
 
-    .sticky-th-corner {
-      position: sticky;
-      left: 0;
-      top: 0;
-      z-index: 35;
-      background-color: #0B1222;
-      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.55);
-    }
+    button:focus-visible, select:focus-visible, .sort-th:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-    thead tr.col-header th {
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      background-color: #0F172A;
-    }
+    /* ---------- 表格 ---------- */
+    .table-scroll-wrap { max-height: 78vh; overflow: auto; background: var(--table); }
+    table { border-collapse: separate; border-spacing: 0; }
+    tbody td { border-bottom: 1px solid var(--line); }
+    tbody tr:hover td { background-color: var(--table-hover); }
 
-    .sort-th {
-      cursor: pointer;
-      user-select: none;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
+    thead th { position: sticky; top: 0; z-index: 25; background-color: #262652; border-bottom: 1px solid #6A70B2; }
+    .sticky-th-corner { left: 0; z-index: 35; }
+    .sticky-col { position: sticky; left: 0; z-index: 15; background-color: var(--table); }
+    .sticky-col, .sticky-th-corner { box-shadow: 6px 0 10px -6px rgba(0, 0, 0, 0.5); }
 
-    .sort-th:hover {
-      background-color: #1C2B4A !important;
-      color: #FEF08A;
-    }
+    .sort-th { cursor: pointer; user-select: none; }
+    .sort-th:hover { background-color: #33356B; color: #FBF3DC; }
+    .sort-th.active-sort { background-color: #4B4768; color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 
-    .sort-th.active-sort {
-      background-color: rgba(234, 179, 8, 0.14) !important;
-      color: #FDE047;
-      border-bottom: 2px solid #EAB308;
-    }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
 
-    /* 自訂捲軸 */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #090F1E;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #243452;
-      border-radius: 999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #3B527E;
-    }
+    .avatar { border: 2px solid #B8924A; background: #1E1E45; }
 
-    input[type="range"] {
-      accent-color: #EAB308;
-    }
-
-    /* 光暈是絕對定位，不該撐開名片上方 */
-    .gold-border-glow > .absolute + .relative { margin-top: 0; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #262652; }
+    ::-webkit-scrollbar-thumb { background: #6A70B2; }
+    input[type="range"] { accent-color: var(--gold); }
 
     /* 手機：縮小欄寬，讓核心欄位盡量一眼看完 */
     @media (max-width: 640px) {
-      main > section { padding: 14px; }
-      table th.sort-th, table td { padding-left: 6px; padding-right: 6px; font-size: 13px; }
-      table th.sort-th { font-size: 11px; }
-      table .sort-th:not(.active-sort) .sort-arrow { display: none; }
-      table .sticky-col, table .sticky-th-corner { min-width: 112px; max-width: 112px; padding-left: 8px; padding-right: 4px; white-space: normal; }
-      table .sticky-col > div { gap: 6px; }
-      table .sticky-col .w-8 { width: 26px; height: 26px; }
-      table td span.rounded-md { padding-left: 4px; padding-right: 4px; }
+      .gauge { width: 104px; height: 104px; }
+      .mode-btn { flex: 1; }
+      table th, table td { padding-left: 6px !important; padding-right: 6px !important; }
+      table th { font-size: 12px; }
+      .sort-th:not(.active-sort) .sort-arrow { display: none; }
+      .sticky-col, .sticky-th-corner { min-width: 124px !important; max-width: 124px; white-space: normal; }
+      .sticky-col > div { gap: 7px; }
+      .sticky-col .avatar { width: 30px; height: 30px; }
+      .sticky-col .hero-name { font-size: 14px; }
     }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-yellow-500/30 selection:text-yellow-200 pb-14">
+<body class="min-h-screen antialiased pb-14">
 
   <!-- 拖曳檔案覆蓋層 -->
   <div id="drag-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6 pointer-events-none">
-    <div class="border-2 border-dashed border-yellow-400/80 rounded-3xl px-10 py-12 text-center bg-slate-900/80 shadow-2xl max-w-md w-full">
-      <div class="text-5xl mb-3">📂</div>
-      <h3 class="text-xl font-black text-yellow-300">放開滑鼠即可匯入玩家戰績</h3>
-      <p class="text-sm text-slate-300 mt-2">支援 <code class="text-yellow-200">aov_full_data.json</code> 或舊版英雄陣列 JSON</p>
+    <div class="border-2 border-dashed border-gold-300 px-10 py-12 text-center bg-slate-900 max-w-md w-full">
+      <h3 class="title text-2xl font-bold">放開以匯入玩家戰績</h3>
+      <p class="text-base text-slate-300 mt-2">支援書籤存下來的 JSON 檔</p>
     </div>
   </div>
 
@@ -145,183 +149,119 @@
 
   <main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
 
-    <!-- ==================== 1. 頂部通用玩家名片與 4 張核心 KPI ==================== -->
-    <section class="glass-card gold-border-glow rounded-2xl p-5 sm:p-6 relative overflow-hidden space-y-5">
-      <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-yellow-500/10 blur-3xl pointer-events-none"></div>
-      <div class="absolute -left-20 -bottom-20 w-64 h-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none"></div>
-
-      <!-- 上排：玩家名稱、段位與匯入/重置按鈕 -->
-      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl p-0.5 bg-gradient-to-br from-yellow-300 via-amber-500 to-sky-500 shadow-lg shadow-yellow-500/15 shrink-0">
-            <div class="w-full h-full rounded-[14px] bg-slate-900 flex items-center justify-center text-2xl font-black"><span id="player-avatar-initial" class="gold-text-gradient"></span></div>
+    <!-- ==================== 1. 玩家名片與 4 個核心 KPI ==================== -->
+    <section class="panel p-5 sm:p-7 space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div>
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 id="player-name" class="title text-4xl sm:text-5xl font-bold">讀取中</h1>
+            <span id="data-source-badge" class="hidden px-2 py-0.5 text-sm bg-slate-800 text-slate-200">匯入的玩家</span>
           </div>
-
-          <div class="space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h1 id="player-name" class="text-2xl sm:text-3xl font-black tracking-tight text-white">讀取中</h1>
-              <span id="player-hero-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">英雄</span>
-              <span id="data-source-badge" class="hidden px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                匯入的玩家
-              </span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900/80 border border-yellow-500/30">
-                <span class="text-xs text-slate-400">目前段位</span>
-                <span id="player-curr-rank" class="text-sm font-bold text-yellow-300">—</span>
-              </div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-700/80">
-                <span class="text-xs text-slate-400">歷史最高</span>
-                <span id="player-max-rank" class="text-sm font-bold text-slate-200">—</span>
-              </div>
-            </div>
-          </div>
+          <dl class="flex flex-wrap gap-x-8 gap-y-1 mt-3 text-lg">
+            <div class="flex gap-2"><dt class="text-slate-400">目前段位</dt><dd id="player-curr-rank" class="font-semibold text-gold-200">—</dd></div>
+            <div class="flex gap-2"><dt class="text-slate-400">歷史最高</dt><dd id="player-max-rank" class="font-semibold text-slate-100">—</dd></div>
+            <div class="flex gap-2"><dt class="text-slate-400">英雄</dt><dd id="player-hero-badge" class="font-semibold text-slate-100">—</dd></div>
+          </dl>
         </div>
 
-        <!-- 右上角操作鈕：匯入 JSON + 重置 -->
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <input type="file" id="json-upload" accept=".json" class="hidden" />
-          <button
-            id="btn-import-json"
-            type="button"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-300 text-slate-950 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-yellow-500/20 cursor-pointer"
-          >
-            <span>📂</span> 匯入玩家 JSON
-          </button>
-          <button
-            id="btn-reset-data"
-            type="button"
-            title="回到 data.json 裡的戰績"
-            class="hidden inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-          >
-            <span>↺</span> 回到我的戰績
-          </button>
+          <button id="btn-import-json" type="button" class="btn px-5 py-2.5 text-base font-semibold">匯入玩家 JSON</button>
+          <button id="btn-reset-data" type="button" title="回到 data.json 裡的戰績" class="hidden field px-4 py-2.5 text-base font-semibold cursor-pointer">回到我的戰績</button>
         </div>
       </div>
 
-      <!-- 下排：4 張核心 KPI 卡片 -->
-      <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
-        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
-          <div class="text-xs font-semibold text-slate-400">總場次 &amp; 總勝率</div>
-          <div id="kpi-all-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
-          <div id="kpi-all-games" class="text-xs text-slate-400 mt-1">—</div>
-        </div>
+      <div class="rule"></div>
 
-        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
-          <div class="text-xs font-semibold text-slate-400">總排位 &amp; 排位勝率</div>
-          <div id="kpi-all-rank-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
-          <div id="kpi-all-rank-games" class="text-xs text-slate-400 mt-1">—</div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-6">
+        <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
+          <div class="gauge" id="gauge-all"><span id="kpi-all-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
+          <div>
+            <div class="text-base text-slate-400 leading-tight">總勝率</div>
+            <div id="kpi-all-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
+          </div>
         </div>
-
-        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
-          <div class="text-xs font-semibold text-slate-400">本季場次 &amp; 本季勝率</div>
-          <div id="kpi-season-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
-          <div id="kpi-season-games" class="text-xs text-slate-400 mt-1">—</div>
+        <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
+          <div class="gauge" id="gauge-all-rank"><span id="kpi-all-rank-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
+          <div>
+            <div class="text-base text-slate-400 leading-tight">總排位勝率</div>
+            <div id="kpi-all-rank-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
+          </div>
         </div>
-
-        <div class="rounded-2xl bg-slate-900/75 border border-slate-800 px-4 py-3.5">
-          <div class="text-xs font-semibold text-slate-400">本季排位 &amp; 排位勝率</div>
-          <div id="kpi-season-rank-wr" class="text-2xl sm:text-3xl font-black text-white mt-1">—</div>
-          <div id="kpi-season-rank-games" class="text-xs text-slate-400 mt-1">—</div>
+        <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
+          <div class="gauge" id="gauge-season"><span id="kpi-season-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
+          <div>
+            <div class="text-base text-slate-400 leading-tight">本季勝率</div>
+            <div id="kpi-season-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
+          <div class="gauge" id="gauge-season-rank"><span id="kpi-season-rank-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
+          <div>
+            <div class="text-base text-slate-400 leading-tight">本季排位勝率</div>
+            <div id="kpi-season-rank-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 2. 精簡篩選列與戰績總表 ==================== -->
-    <section class="glass-card rounded-2xl p-5 space-y-4">
-      <!-- 控制列：模式切換器 + 搜尋 + 最低場次拉桿 -->
-      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <!-- 模式切換器（全部模式 / 排位賽） -->
-        <div class="inline-flex p-1 rounded-xl bg-slate-950/80 border border-slate-800 self-start">
-          <button
-            id="mode-all"
-            type="button"
-            class="mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20"
-          >
-            全部模式
-          </button>
-          <button
-            id="mode-rank"
-            type="button"
-            class="mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white"
-          >
-            排位賽
-          </button>
+    <!-- ==================== 2. 篩選列與戰績總表 ==================== -->
+    <section>
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div class="flex" role="group" aria-label="模式">
+          <button id="mode-all" type="button" class="mode-btn" aria-pressed="true">全部模式</button>
+          <button id="mode-rank" type="button" class="mode-btn" aria-pressed="false">排位賽</button>
         </div>
-
-        <!-- 搜尋框 + 顯示數量 -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 xl:justify-end">
-          <div class="relative w-full sm:w-64">
-            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-            <input
-              id="search-input"
-              type="text"
-              placeholder="搜尋英雄名稱..."
-              class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-yellow-500/80"
-            />
-            <button id="btn-clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 cursor-pointer">✕</button>
+        <div class="flex items-center gap-3 md:pb-2">
+          <span id="filtered-count" class="text-base text-slate-300 whitespace-nowrap order-2 md:order-1"></span>
+          <div class="relative flex-1 md:w-60 order-1 md:order-2">
+            <input id="search-input" type="text" placeholder="搜尋英雄" aria-label="搜尋英雄" class="field w-full pl-3 pr-9 py-2 text-base placeholder-slate-500" />
+            <button id="btn-clear-search" type="button" aria-label="清除搜尋" class="hidden absolute right-1 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white px-2 py-1">✕</button>
           </div>
-
-          <span id="filtered-count" class="text-xs sm:text-sm font-bold text-slate-300 bg-slate-900/80 border border-slate-800 px-3.5 py-2 rounded-xl whitespace-nowrap self-start sm:self-auto">
-            顯示 130 / 130 位英雄
-          </span>
         </div>
       </div>
+      <div class="rule mt-3 md:mt-0"></div>
 
-      <!-- 最低場次過濾拉桿（快捷鍵僅保留 5 與 10） -->
-      <div class="flex flex-col sm:flex-row sm:items-center gap-3 bg-slate-950/55 px-4 py-3 rounded-xl border border-slate-800/80">
-        <div class="flex items-center gap-2 shrink-0">
-          <select
-            id="min-games-basis"
-            class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-xs sm:text-sm font-semibold text-slate-200 focus:outline-none focus:border-yellow-500/80 cursor-pointer"
-          >
-            <option value="season">本季場次 ≥</option>
-            <option value="all">總場次 ≥</option>
-          </select>
-          <span id="min-games-display" class="w-10 text-center font-black text-sm text-white bg-slate-900 border border-slate-700 rounded-lg py-1">0</span>
-        </div>
-
-        <div class="flex-1 flex items-center">
-          <input id="min-games-slider" type="range" min="0" max="50" value="0" class="w-full cursor-pointer" />
-        </div>
-
-        <!-- 快捷鍵：只保留 5 與 10 -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button data-preset="5" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition">5</button>
-          <button data-preset="10" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition">10</button>
-          <button id="btn-reset-filters" type="button" class="text-xs font-semibold text-slate-400 hover:text-yellow-300 transition cursor-pointer px-2 py-1">
-            清除
-          </button>
+      <div class="flex flex-wrap items-center gap-3 py-4">
+        <select id="min-games-basis" aria-label="場次篩選依據" class="field px-3 py-2 text-base cursor-pointer">
+          <option value="season">本季場次 ≥</option>
+          <option value="all">總場次 ≥</option>
+        </select>
+        <span id="min-games-display" class="w-8 text-center font-semibold text-xl text-gold-200">0</span>
+        <input id="min-games-slider" type="range" min="0" max="50" value="0" aria-label="最低場次" class="flex-1 min-w-[120px] cursor-pointer" />
+        <div class="flex items-center gap-2">
+          <button data-preset="5" type="button" class="preset-btn w-11 py-2 text-base font-semibold">5</button>
+          <button data-preset="10" type="button" class="preset-btn w-11 py-2 text-base font-semibold">10</button>
+          <button id="btn-reset-filters" type="button" class="text-base text-slate-300 hover:text-white px-2 py-2 cursor-pointer">清除</button>
         </div>
       </div>
 
       <!-- ==================== 3. 點標題 0 延遲排序戰績總表 ==================== -->
-      <div class="rounded-xl border border-slate-800 overflow-hidden bg-slate-950/60">
+      <div>
         <div class="table-scroll-wrap">
-          <table class="w-full text-left border-collapse text-sm whitespace-nowrap">
+          <table class="w-full text-left text-lg whitespace-nowrap">
             <thead>
-              <tr class="col-header text-xs font-bold text-slate-300 border-b border-slate-700/80">
-                <th class="sticky-th-corner px-4 py-3 text-left text-slate-300 border-r border-slate-800/90 min-w-[165px]">
+              <tr class="text-base font-medium text-slate-400">
+                <th class="sticky-th-corner px-4 py-3 text-left font-medium min-w-[190px]">
                   英雄
                 </th>
-                <th data-sort="totalGames" class="sort-th px-3.5 py-3 text-right active-sort">總場次 <span class="sort-arrow ml-0.5">▼</span></th>
-                <th data-sort="totalWr" class="sort-th px-3.5 py-3 text-right">總勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="seasonGames" class="sort-th px-3.5 py-3 text-right">本季場次 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="seasonWr" class="sort-th px-3.5 py-3 text-right">本季勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="delta" class="sort-th px-3.5 py-3 text-right border-r border-slate-800/90">勝率變化 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="kda" class="sort-th px-3.5 py-3 text-right">KDA <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="gpm" class="sort-th px-3.5 py-3 text-right">經濟/分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="score" class="sort-th px-4 py-3 text-right">表現分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="totalGames" class="sort-th px-3.5 py-3 text-right font-medium active-sort">總場次 <span class="sort-arrow ml-0.5">▼</span></th>
+                <th data-sort="totalWr" class="sort-th px-3.5 py-3 text-right font-medium">總勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonGames" class="sort-th px-3.5 py-3 text-right font-medium">本季場次 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonWr" class="sort-th px-3.5 py-3 text-right font-medium">本季勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="delta" class="sort-th px-3.5 py-3 text-right font-medium">勝率變化 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="kda" class="sort-th px-3.5 py-3 text-right font-medium">KDA <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="gpm" class="sort-th px-3.5 py-3 text-right font-medium">經濟/分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="score" class="sort-th px-4 py-3 text-right font-medium">表現分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
               </tr>
             </thead>
-            <tbody id="hero-table-body" class="divide-y divide-slate-800/70"></tbody>
+            <tbody id="hero-table-body"></tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <p id="data-time" class="text-xs text-slate-400 text-right"></p>
+    <p id="data-time" class="text-base text-slate-200 text-right"></p>
   </main>
 
   <script>
@@ -357,15 +297,22 @@
       }, 3200);
     }
 
-    function avatarHtml(h, sizeClass = 'w-9 h-9') {
+    function avatarHtml(h) {
       const url = /^\d+$/.test(h.hid || '') ? `https://dl.ops.kgtw.garenanow.com/CHT/HeroHeadPath/${h.hid}.jpg` : '';
       const ch = esc(h.name ? h.name.charAt(0) : '?');
-      return `
-        <div class="${sizeClass} shrink-0 rounded-full p-0.5 bg-gradient-to-br from-yellow-400/75 to-sky-500/60">
-          ${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-cover rounded-full bg-slate-900" />` : ''}
-          <div class="${url ? 'hidden' : 'flex'} w-full h-full rounded-full bg-slate-800 items-center justify-center text-xs font-black text-yellow-400">${ch}</div>
-        </div>
-      `;
+      return `<div class="avatar relative w-11 h-11 shrink-0 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-gold-300">${ch}${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover" />` : ''}</div>`;
+    }
+
+    // 元流之子每個職業是不同的英雄編號，但網站上的名字都一樣。
+    // 頭像 ID 的第 3～5 碼就是英雄編號（305840 → 584），用它來標職業。
+    const FLOWBORN = { 581: '坦克', 582: '法師', 584: '射手' };
+    function heroName(h) {
+      const role = FLOWBORN[String(h.hid || '').slice(2, 5)];
+      return role && h.name.startsWith('元流之子') ? `元流之子（${role}）` : h.name;
+    }
+    function nameHtml(name) {
+      const m = name.match(/^(.+?)（(.+)）$/);
+      return m ? `${esc(m[1])}<small class="block text-sm font-normal text-slate-400">${esc(m[2])}</small>` : esc(name);
     }
 
     function formatWr(val) {
@@ -379,11 +326,8 @@
       if (val === null || val === undefined || isNaN(val)) {
         return `<span class="text-slate-600">—</span>`;
       }
-      if (val < 0) {
-        return `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-rose-500/15 text-[#f87171] border border-rose-500/30">${val.toFixed(1)}%</span>`;
-      }
-      const prefix = val > 0 ? '+' : '';
-      return `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-500/15 text-[#4ade80] border border-emerald-500/30">${prefix}${val.toFixed(1)}%</span>`;
+      const cls = val < 0 ? 'down' : val > 0 ? 'up' : '';
+      return `<span class="font-semibold ${cls}">${val > 0 ? '+' : ''}${val.toFixed(1)}%</span>`;
     }
 
     function formatNum(val, decimals = 0) {
@@ -396,8 +340,7 @@
     // ==================== 3. 渲染玩家名片與 4 張核心 KPI ====================
     function renderPlayerCard(isCustom = false) {
       document.getElementById('player-name').textContent = playerProfile.name;
-      document.getElementById('player-avatar-initial').textContent = playerProfile.name.charAt(0) || '?';
-      document.getElementById('player-hero-badge').textContent = `${heroesData.length} 位英雄`;
+      document.getElementById('player-hero-badge').textContent = `${heroesData.length} 位`;
       document.getElementById('data-source-badge').classList.toggle('hidden', !isCustom);
       document.getElementById('btn-reset-data').classList.toggle('hidden', !isCustom || !home);
       document.getElementById('data-time').textContent = playerProfile.updated ? `資料時間 ${playerProfile.updated}` : '';
@@ -412,6 +355,10 @@
       document.getElementById('kpi-season-games').textContent = playerProfile.seasonGames;
       document.getElementById('kpi-season-rank-wr').textContent = playerProfile.seasonRankWr;
       document.getElementById('kpi-season-rank-games').textContent = playerProfile.seasonRankGames;
+      for (const [id, v] of [['all', playerProfile.allWr], ['all-rank', playerProfile.allRankWr], ['season', playerProfile.seasonWr], ['season-rank', playerProfile.seasonRankWr]]) {
+        document.getElementById('gauge-' + id).style.setProperty('--p', parseFloat(v) || 0);
+        document.getElementById('kpi-' + id + '-wr').textContent = parseFloat(v) >= 0 ? parseFloat(v).toFixed(1) + '%' : '—';
+      }
     }
 
     // ==================== 4. 依目前模式映射欄位、篩選與 0 延遲排序 ====================
@@ -490,14 +437,14 @@
 
     function renderTable() {
       const list = getFilteredAndSorted();
-      document.getElementById('filtered-count').textContent = `顯示 ${list.length} / ${heroesData.length} 位英雄`;
+      document.getElementById('filtered-count').textContent = `${list.length} / ${heroesData.length} 位`;
       updateSortHeaderUI();
 
       const tbody = document.getElementById('hero-table-body');
       if (!list.length) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="9" class="py-12 text-center text-slate-400 text-sm">
+            <td colspan="9" class="py-12 text-center text-slate-300">
               找不到符合條件的英雄，請調低場次門檻或清除搜尋關鍵字。
             </td>
           </tr>
@@ -506,21 +453,21 @@
       }
 
       tbody.innerHTML = list.map(row => `
-        <tr class="hover:bg-slate-800/45 transition-colors">
-          <td class="sticky-col px-4 py-2.5 border-r border-slate-800/90">
+        <tr>
+          <td class="sticky-col px-4 py-2">
             <div class="flex items-center gap-2.5">
-              ${avatarHtml(row, 'w-8 h-8')}
-              <span class="font-bold text-white">${esc(row.name)}</span>
+              ${avatarHtml(row)}
+              <span class="hero-name text-lg leading-tight font-medium text-white">${nameHtml(row.name)}</span>
             </div>
           </td>
-          <td class="px-3.5 py-2.5 text-right font-semibold text-slate-200">${row.totalGames !== null ? row.totalGames.toLocaleString() : '<span class="text-slate-600">—</span>'}</td>
-          <td class="px-3.5 py-2.5 text-right">${formatWr(row.totalWr)}</td>
-          <td class="px-3.5 py-2.5 text-right font-semibold ${row.seasonGames > 0 ? 'text-white' : 'text-slate-600'}">${row.seasonGames > 0 ? row.seasonGames : '0'}</td>
-          <td class="px-3.5 py-2.5 text-right">${formatWr(row.seasonWr)}</td>
-          <td class="px-3.5 py-2.5 text-right border-r border-slate-800/90">${formatDelta(row.delta)}</td>
-          <td class="px-3.5 py-2.5 text-right">${formatNum(row.kda, 2)}</td>
-          <td class="px-3.5 py-2.5 text-right">${formatNum(row.gpm, 0)}</td>
-          <td class="px-4 py-2.5 text-right">${formatNum(row.score, 1)}</td>
+          <td class="px-3.5 py-2 text-right font-semibold text-slate-200">${row.totalGames !== null ? row.totalGames.toLocaleString() : '<span class="text-slate-600">—</span>'}</td>
+          <td class="px-3.5 py-2 text-right">${formatWr(row.totalWr)}</td>
+          <td class="px-3.5 py-2 text-right font-semibold ${row.seasonGames > 0 ? 'text-white' : 'text-slate-600'}">${row.seasonGames > 0 ? row.seasonGames : '0'}</td>
+          <td class="px-3.5 py-2 text-right">${formatWr(row.seasonWr)}</td>
+          <td class="px-3.5 py-2 text-right">${formatDelta(row.delta)}</td>
+          <td class="px-3.5 py-2 text-right">${formatNum(row.kda, 2)}</td>
+          <td class="px-3.5 py-2 text-right">${formatNum(row.gpm, 0)}</td>
+          <td class="px-4 py-2 text-right">${formatNum(row.score, 1)}</td>
         </tr>
       `).join('');
     }
@@ -744,7 +691,7 @@
 
     function show(data, isCustom) {
       playerProfile = data.profile;
-      heroesData = data.heroes;
+      heroesData = data.heroes.map(h => ({ ...h, name: heroName(h) }));
       renderPlayerCard(isCustom);
       renderTable();
     }
@@ -780,12 +727,8 @@
     // ==================== 6. UI 同步、初始化與事件綁定 ====================
     function syncFilterUI() {
       const isRank = state.mode === 'rank';
-      document.getElementById('mode-all').className = !isRank
-        ? 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20'
-        : 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white';
-      document.getElementById('mode-rank').className = isRank
-        ? 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer bg-yellow-500 text-slate-950 shadow shadow-yellow-500/20'
-        : 'mode-btn px-4 py-2 rounded-lg text-sm font-extrabold transition cursor-pointer text-slate-300 hover:text-white';
+      document.getElementById('mode-all').setAttribute('aria-pressed', !isRank);
+      document.getElementById('mode-rank').setAttribute('aria-pressed', isRank);
 
       const searchEl = document.getElementById('search-input');
       searchEl.value = state.search;
@@ -796,10 +739,7 @@
       document.getElementById('min-games-display').textContent = state.minGames;
 
       document.querySelectorAll('.preset-btn').forEach(btn => {
-        const active = parseInt(btn.dataset.preset, 10) === state.minGames;
-        btn.className = active
-          ? 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-yellow-500 text-slate-950 cursor-pointer transition'
-          : 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer transition';
+        btn.setAttribute('aria-pressed', parseInt(btn.dataset.preset, 10) === state.minGames);
       });
     }
 
