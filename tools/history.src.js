@@ -1,5 +1,5 @@
 // 「抓歷史戰績」書籤原始碼。在 AOV 排行榜的歷史戰績結果頁執行，把新場次併入 matches.json。
-// 隊友與對手只留英雄，不存名稱、UID；也不存信譽與等級。
+// 隊友與對手只留英雄、數據和裝備，不存名稱、UID；也不存信譽與等級。
 (async () => {
   const ME = '有錢有閒.';
   document.getElementById('aov-grab')?.remove();
@@ -121,6 +121,31 @@
     }
     return { ...m, me };
   };
+  // 其他玩家的數據：只挑認得的欄位，而且只存數字，所以不會存到名字
+  const stats = (r, h) => {
+    const out = {};
+    h.forEach((label, i) => {
+      const td = r.cells[i];
+      if (!td) return;
+      const text = tidy(td.textContent);
+      if (/^K\s*\/\s*D\s*\/\s*A$/.test(label)) {
+        const k = text.match(/(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/);
+        if (k) out.kda = [+k[1], +k[2], +k[3]];
+      } else if (/^評分/.test(label)) {
+        const v = parseFloat(text);
+        if (v >= 0) out.score = v;
+      } else if (/裝/.test(label)) {
+        out.items = items(td).map(x => (x.match(/(\d+)$/) || [])[1]).filter(Boolean);
+      } else if (/輸出|承傷|經濟/.test(label)) {
+        const f = fields(label, text, td);
+        for (const [k, name] of [['dmg', '輸出'], ['taken', '承傷'], ['gold', '經濟']]) {
+          const v = parseInt(String(f[name] ?? '').replace(/,/g, ''), 10);
+          if (v >= 0) out[k] = v;
+        }
+      }
+    });
+    return out;
+  };
   const glued = m => Object.keys(m.me).some(k => /[|｜]/.test(k));
 
   const parse = item => {
@@ -153,7 +178,7 @@
       });
       // 同一隊的每個分頁都列一次英雄，只取第一個讀得到的
       const side = mine ? 'allies' : 'enemies';
-      if (!m[side].length) m[side] = rows.filter(r => r !== mine && r.cells[hi]).map(r => heroPic(r.cells[hi])).filter(Boolean);
+      if (!m[side].length) m[side] = rows.filter(r => r !== mine && r.cells[hi]).map(r => { const p = heroPic(r.cells[hi]); return p && { ...p, ...stats(r, h) }; }).filter(Boolean);
     }
     if (!m.id && m.time) m.id = m.time.replace(/\D/g, '') + '-' + (m.kda || []).join('-');
     return clean(m);
@@ -227,6 +252,7 @@
     const part = ok.filter(m => !full(m)).length;
     // 對手人數應該比隊友多 1（自己不算在隊友裡）；經典競技一定是 4 對 5
     const noTeam = ok.filter(m => !m.enemies.length || m.allies.length + 1 !== m.enemies.length || (m.map === '經典競技' && m.enemies.length !== 5)).length;
+    const noGear = ok.filter(m => [...m.allies, ...m.enemies].some(p => !p.items || !p.kda || p.gold === undefined)).length;
     const stuck = ok.filter(glued).length;
     const times = ok.map(m => m.time).sort();
     const days = times.length > 1 ? (new Date(times[times.length - 1].replace(' ', 'T')) - new Date(times[0].replace(' ', 'T'))) / 864e5 : 0;
@@ -235,8 +261,9 @@
       (ok.length < got.length ? '\n另有 ' + (got.length - ok.length) + ' 場缺少時間，已略過。' : '') +
       (part ? '\n其中 ' + part + ' 場沒有詳細數據。' : '') +
       (noTeam ? '\n其中 ' + noTeam + ' 場陣容不完整。' : '') +
+      (noGear ? '\n其中 ' + noGear + ' 場有玩家的數據或裝備沒抓到。' : '') +
       (stuck ? '\n其中 ' + stuck + ' 場有數字拆不開，先照原文保留。' : '') +
-      (short || noTeam || stuck ? '\n請按「下載診斷檔」傳給 Claude。' : '\n建議每 ' + every + ' 天抓一次，才不會漏。'));
+      (short || noTeam || noGear || stuck ? '\n請按「下載診斷檔」傳給 Claude。' : '\n建議每 ' + every + ' 天抓一次，才不會漏。'));
 
     const fileText = (list) => '{\n"player": ' + JSON.stringify(ME) + ',\n"matches": [\n' + list.map(m => JSON.stringify(m)).join(',\n') + '\n]\n}\n';
     const merge = old => {

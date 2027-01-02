@@ -1,6 +1,7 @@
 ﻿# 更新網站：檢查 data.json（英雄戰績）和 matches.json（歷史戰績），沒問題才上傳到 GitHub。由「更新網站.bat」呼叫。
-# 哪個有變就更新哪個。只會 commit 這兩個檔案，其他檔案的修改不會被帶上去。
-param([string]$Site = 'https://jstsai94.github.io/aov-stats/', [int]$WaitSeconds = 120)
+# 哪個有變就更新哪個。只會 commit 這兩個檔案（換季時再加上 seasons 資料夾），其他檔案的修改不會被帶上去。
+# SeasonStart：換季時新賽季的開始日期（YYYY-MM-DD）。沒給就會當場詢問。
+param([string]$Site = 'https://jstsai94.github.io/aov-stats/', [int]$WaitSeconds = 120, [string]$SeasonStart = '')
 
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $ErrorActionPreference = 'Continue'
@@ -12,7 +13,7 @@ $Me = '有錢有閒.'
 $ProfileKeys = 'name currRank maxRank allGames allWr allRankGames allRankWr seasonGames seasonWr seasonRankGames seasonRankWr updated' -split ' '
 $HeroKeys = 'name hid allGames allWr allRankGames allRankWr seasonGames seasonWr seasonRankGames seasonRankWr kda gpm score rankKda rankGpm rankScore detail' -split ' '
 $DetailKeys = 'mode g wr kda avg dmg taken gpm score min medals' -split ' '
-$MatchKeys = 'id time win map sec kda hero me allies enemies' -split ' '
+$MatchKeys = 'player matches id time win map sec kda hero me allies enemies hid name gold dmg taken score items' -split ' '
 # 書籤拆不開數字時，會保留有「|」的原始欄位名稱；戰力變化是排位賽才會有內容的欄位
 $MeKeys = '評分(名次)', 'K / D / A', '裝備', '輸出', '承傷', '經濟', '補兵', '控場', '治療', '塔傷', '排位分', '排位分(額外)', '分路(系統判定)',
   '輸出 | 承傷 | 經濟', '補兵 | 控場 | 治療 | 塔傷', '排位積分變化', '戰力變化', '戰力變化詳情'
@@ -67,6 +68,43 @@ git fetch --quiet origin main
 if ($LASTEXITCODE -ne 0) { Stop-Update '連不上 GitHub。請確認網路正常，再試一次。' }
 if ([int](git rev-list --count HEAD..origin/main) -gt 0) { Stop-Update 'GitHub 上有這台電腦沒有的修改，請找 Claude 處理。' }
 
+# ---------- 換季 ----------
+# 把上一季最後一次上傳的英雄戰績留在 seasons 資料夾，並記下新賽季的開始日期。
+# 這裡只準備內容，等全部檢查完才寫入檔案
+$script:season = $null
+function Save-Season($old, $new, [int]$oldS, [int]$newS) {
+  $start = $SeasonStart
+  if (-not $start) {
+    Write-Host ''
+    Write-Host "本季場次從 $oldS 變成 $newS，看起來換季了。" -ForegroundColor Yellow
+    Write-Host '新賽季是哪一天開始的？請輸入日期，例如 2027-03-25，再按 Enter。'
+    Write-Host '如果沒有換季，直接按 Enter，這次就不會上傳。'
+    $start = Read-Host '開始日期'
+  }
+  $start = ([string]$start).Trim()
+  if (-not $start) { Stop-Update '本季場次變少了，但沒有換季。請重新整理排行榜頁面，再抓一次。' }
+  $day = [datetime]::MinValue
+  if (-not [datetime]::TryParseExact($start, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$day)) { Stop-Update "看不懂日期「$start」。請再點兩下重試，格式要像 2027-03-25。" }
+  $last = ([string]$old.profile.updated).Substring(0, 10)
+  if ([string]::CompareOrdinal($start, $last) -lt 0 -or [string]::CompareOrdinal($start, ([string]$new.profile.updated).Substring(0, 10)) -gt 0) {
+    Stop-Update "新賽季的日期應該在上次更新（$last）到這次更新（$(([string]$new.profile.updated).Substring(0, 10))）之間，請確認後再試一次。"
+  }
+  try { $list = @((Read-Text 'seasons/index.json' | ConvertFrom-Json -ErrorAction Stop).seasons) } catch { Stop-Update '賽季紀錄 seasons/index.json 讀不到，請找 Claude 處理。' }
+  if (-not $list.Count) { Stop-Update '賽季紀錄 seasons/index.json 是空的，請找 Claude 處理。' }
+  $file = "$last.json"
+  if (Test-Path -LiteralPath "seasons/$file") { Stop-Update "上一季的戰績 seasons/$file 已經存在，請找 Claude 處理。" }
+  $rows = @("{`"from`":`"$start`"}", "{`"from`":`"$($list[0].from)`",`"file`":`"$file`"}")
+  foreach ($x in @($list | Select-Object -Skip 1)) { $rows += if ($x.file) { "{`"from`":`"$($x.from)`",`"file`":`"$($x.file)`"}" } else { "{`"from`":`"$($x.from)`"}" } }
+  $script:season = @{ File = $file; Start = $start; Index = "{`n`"seasons`": [`n" + ($rows -join ",`n") + "`n]`n}`n" }
+}
+function Write-Season {
+  $enc = New-Object Text.UTF8Encoding $false
+  $root = (Get-Location).Path
+  [IO.File]::WriteAllText((Join-Path $root "seasons/$($script:season.File)"), ((git show HEAD:data.json) -join "`n") + "`n", $enc)
+  [IO.File]::WriteAllText((Join-Path $root 'seasons/index.json'), $script:season.Index, $enc)
+  Write-Host "已保留上一季的英雄戰績，新賽季從 $($script:season.Start) 開始。" -ForegroundColor Green
+}
+
 # ---------- 英雄戰績 data.json ----------
 # 檢查通過時回傳資料時間，不通過就直接停止
 function Test-Data {
@@ -99,6 +137,11 @@ function Test-Data {
   if ([string]::CompareOrdinal($new.profile.updated, $old.profile.updated) -lt 0) { Stop-Update "這份資料（$($new.profile.updated)）比網站上的（$($old.profile.updated)）還舊。" }
   if ((Test-Detail $old) -and -not (Test-Detail $new)) { Stop-Update '這份資料沒有輸出、承傷等細節，應該是用到舊版書籤。請換成新版書籤再抓一次。' }
 
+  # 同一季裡，本季場次會和總場次一起增加。沒有跟上就是換季歸零了
+  $oldS = Get-Number $old.profile.seasonGames; $newS = Get-Number $new.profile.seasonGames
+  $played = (Get-Number $new.profile.allGames) - (Get-Number $old.profile.allGames)
+  if ($newS -lt $oldS -or ($oldS -gt 0 -and $newS -le $played)) { Save-Season $old $new $oldS $newS }
+
   Write-Host '英雄戰績檢查通過。' -ForegroundColor Green
   Write-Host "本季場次：$($old.profile.seasonGames) → $($new.profile.seasonGames)"
   Write-Host "本季勝率：$($old.profile.seasonWr) → $($new.profile.seasonWr)"
@@ -127,14 +170,16 @@ function Test-Matches {
   $list = @($new.matches | Where-Object { $_ })
   if (-not $list.Count) { Stop-Update 'matches.json 裡沒有任何場次。請找 Claude 處理，先不要再按書籤。' }
 
-  $extra = @{}; $ids = @{}; $latest = ''
-  foreach ($p in $new.PSObject.Properties.Name) { if ($p -notin 'player', 'matches') { $extra[$p] = 1 } }
+  # 直接從文字找出所有欄位名稱，場次很多時才不會太慢。player 只能出現在最外層一次
+  $extra = @{}; $ids = @{}; $latest = ''; $players = 0
+  $known = New-Object 'Collections.Generic.HashSet[string]' (, [string[]]($MatchKeys + $MeKeys))
+  foreach ($t in [regex]::Matches($text, '"((?:[^"\\]|\\.)*)"(\s*:)?')) {
+    if (-not $t.Groups[2].Success) { continue }
+    $p = $t.Groups[1].Value
+    if (-not $known.Contains($p)) { $extra[$p] = 1 }
+    if ($p -ceq 'player' -and ++$players -gt 1) { $extra[$p] = 1 }
+  }
   foreach ($m in $list) {
-    foreach ($p in $m.PSObject.Properties.Name) { if ($MatchKeys -notcontains $p) { $extra[$p] = 1 } }
-    if ($m.me) { foreach ($p in $m.me.PSObject.Properties.Name) { if ($MeKeys -notcontains $p) { $extra[$p] = 1 } } }
-    foreach ($h in @($m.hero) + @($m.allies) + @($m.enemies)) {
-      if ($h) { foreach ($p in $h.PSObject.Properties.Name) { if ($p -ne 'hid' -and $p -ne 'name') { $extra[$p] = 1 } } }
-    }
     if (-not $m.id -or [string]$m.time -notmatch '^\d{4}-\d\d-\d\d \d\d:\d\d') { Stop-Update 'matches.json 有場次缺少編號或時間，請找 Claude 處理。' }
     if ($ids.ContainsKey([string]$m.id)) { Stop-Update "matches.json 有重複的場次（$($m.time)），請找 Claude 處理。" }
     $ids[[string]$m.id] = 1
@@ -172,6 +217,7 @@ if ($files -contains 'matches.json') { $times += Test-Matches }
 $title = if ($files -contains 'data.json') { '更新戰績' } else { '更新歷史戰績' }
 
 # ---------- 上傳 ----------
+if ($script:season) { Write-Season; $files += "seasons/$($script:season.File)", 'seasons/index.json' }
 git -c core.safecrlf=false add -- $files
 git -c core.safecrlf=false commit --quiet -m "$title $($times[0].Substring(0, 10))" -- $files
 if ($LASTEXITCODE -ne 0) { Stop-Update '無法儲存這次更新，請找 Claude 處理。' }

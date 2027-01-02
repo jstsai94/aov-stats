@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>傳說對決英雄戰績</title>
-  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON，並排比較最多 3 位玩家的勝率。「歷史戰績」分頁列出 5v5 對戰，並分析時段、連續場次與對手英雄。">
+  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能並排比較最多 3 位玩家的勝率。「歷史戰績」分頁列出 5v5 對戰，並分析時段、連續場次與對手英雄。">
   <link rel="stylesheet" href="./tailwind.css" />
   <!-- 數字用 Barlow Condensed，中文用 Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -184,6 +184,10 @@
     .team li { display: flex; align-items: center; gap: 10px; line-height: 1.15; }
     .team .avatar { width: 34px; height: 34px; }
     .team .me { color: var(--gold); font-weight: 600; }
+    .team li > span:first-of-type { flex: 1; min-width: 0; }
+    .team .num { text-align: right; color: #A9B2E3; font-size: 15px; font-weight: 400; line-height: 1.25; white-space: nowrap; }
+    .team .num b { display: block; color: #E9ECFD; font-weight: 500; font-size: 16px; }
+    .team-sum { color: #A9B2E3; font-size: 16px; font-weight: 400; margin-left: 8px; }
     .items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     .items span { position: relative; width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; border: 1px solid #4D518C; background: #1E1E45; color: #A9B2E3; font-size: 12px; }
     .items img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -192,6 +196,11 @@
     .hist-cards h4 { color: #A9B2E3; font-size: 16px; font-weight: 500; margin: 14px 0 2px; }
     .hist-cards p, .hist-cards summary { color: #A9B2E3; font-size: 16px; }
     .hist-cards summary { cursor: pointer; margin-top: 12px; }
+    .versus { display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px; font-size: 18px; }
+    .versus > * { padding: 7px 0; border-top: 1px solid #3B3E75; text-align: right; font-weight: 600; }
+    .versus .k { text-align: left; font-weight: 400; color: #C2C9F0; }
+    .versus .h { border-top: 0; }
+    .rate + .lead { color: #A9B2E3; font-size: 16px; margin-bottom: 6px; }
     .rate { display: grid; grid-template-columns: 124px minmax(0, 1fr) 62px 58px; align-items: center; gap: 12px; padding: 7px 0; font-size: 18px; }
     .rate .name { display: flex; align-items: center; gap: 8px; line-height: 1.15; }
     .rate .avatar { width: 30px; height: 30px; font-size: 13px; }
@@ -248,7 +257,7 @@
   <!-- 拖曳檔案覆蓋層 -->
   <div id="drag-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6 pointer-events-none">
     <div class="border-2 border-dashed border-gold-300 px-10 py-12 text-center bg-slate-900 max-w-md w-full">
-      <h3 class="title text-2xl font-bold">放開以匯入玩家戰績</h3>
+      <h3 class="title text-2xl font-bold">放開以加入比較</h3>
       <p class="text-base text-slate-300 mt-2">支援書籤存下來的 JSON 檔</p>
     </div>
   </div>
@@ -274,7 +283,6 @@
         <div>
           <div class="flex flex-wrap items-center gap-3">
             <h1 id="player-name" class="title text-4xl sm:text-5xl font-bold">讀取中</h1>
-            <span id="data-source-badge" class="hidden px-2 py-0.5 text-sm bg-slate-800 text-slate-200">匯入的玩家</span>
           </div>
           <dl class="flex flex-wrap gap-x-8 gap-y-1 mt-3 text-lg">
             <div class="flex gap-2"><dt class="text-slate-400">目前段位</dt><dd id="player-curr-rank" class="font-semibold text-gold-200">—</dd></div>
@@ -285,9 +293,8 @@
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <input type="file" id="json-upload" accept=".json" multiple class="hidden" />
-          <button id="btn-import-json" type="button" class="btn px-5 py-2.5 text-base font-semibold">匯入玩家 JSON</button>
+          <select id="hero-season" aria-label="賽季" class="hidden field px-3 py-2.5 text-base cursor-pointer"></select>
           <button id="btn-compare" type="button" class="btn px-5 py-2.5 text-base font-semibold">比較玩家</button>
-          <button id="btn-reset-data" type="button" title="回到 data.json 裡的戰績" class="hidden field px-4 py-2.5 text-base font-semibold cursor-pointer">回到我的戰績</button>
         </div>
       </div>
 
@@ -311,14 +318,14 @@
         <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
           <div class="gauge" id="gauge-season"><span id="kpi-season-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
           <div>
-            <div class="text-base text-slate-400 leading-tight">本季勝率</div>
+            <div class="text-base text-slate-400 leading-tight"><span data-sw>本季</span>勝率</div>
             <div id="kpi-season-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1 sm:gap-5">
           <div class="gauge" id="gauge-season-rank"><span id="kpi-season-rank-wr" class="text-2xl sm:text-3xl font-semibold text-white">—</span></div>
           <div>
-            <div class="text-base text-slate-400 leading-tight">本季排位勝率</div>
+            <div class="text-base text-slate-400 leading-tight"><span data-sw>本季</span>排位勝率</div>
             <div id="kpi-season-rank-games" class="text-lg sm:text-xl font-semibold text-slate-100">—</div>
           </div>
         </div>
@@ -344,7 +351,7 @@
 
       <div class="flex flex-wrap items-center gap-3 py-4">
         <select id="min-games-basis" aria-label="場次篩選依據" class="field px-3 py-2 text-base cursor-pointer">
-          <option value="season">本季場次 ≥</option>
+          <option value="season">賽季場次 ≥</option>
           <option value="all">總場次 ≥</option>
         </select>
         <span id="min-games-display" class="w-8 text-center font-semibold text-xl text-gold-200">0</span>
@@ -367,8 +374,8 @@
                 </th>
                 <th data-sort="totalGames" class="sort-th px-3.5 py-3 text-right font-medium active-sort">總場次 <span class="sort-arrow ml-0.5">▼</span></th>
                 <th data-sort="totalWr" class="sort-th px-3.5 py-3 text-right font-medium">總勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="seasonGames" class="sort-th px-3.5 py-3 text-right font-medium">本季場次 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
-                <th data-sort="seasonWr" class="sort-th px-3.5 py-3 text-right font-medium">本季勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonGames" class="sort-th px-3.5 py-3 text-right font-medium"><span data-sw>本季</span>場次 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
+                <th data-sort="seasonWr" class="sort-th px-3.5 py-3 text-right font-medium"><span data-sw>本季</span>勝率 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
                 <th data-sort="delta" class="sort-th px-3.5 py-3 text-right font-medium">勝率變化 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
                 <th data-sort="kda" class="sort-th px-3.5 py-3 text-right font-medium">KDA <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
                 <th data-sort="gpm" class="sort-th px-3.5 py-3 text-right font-medium">經濟/分 <span class="sort-arrow ml-0.5 opacity-40">⇅</span></th>
@@ -505,12 +512,57 @@
       return `<span class="text-slate-200 font-medium">${decimals > 0 ? val.toFixed(decimals) : Math.round(val).toLocaleString()}</span>`;
     }
 
+    // ==================== 賽季 ====================
+    // seasons/index.json：新的在前面。from 是開始日期（不知道就留空），file 是換季時留下的英雄戰績
+    let seasons = [{ from: '' }];
+    let heroSeason = 0;
+    const seasonWord = () => heroSeason ? '該季' : '本季';
+    const slash = d => d.replace(/-/g, '/');
+    function dayBefore(d) {
+      const t = new Date(d + 'T00:00:00Z');
+      return new Date(t - 864e5).toISOString().slice(0, 10);
+    }
+    function seasonName(i) {
+      const { from } = seasons[i];
+      if (!i) return from ? `本季（${slash(from)} 起）` : '本季';
+      const to = slash(dayBefore(seasons[i - 1].from));
+      return from ? `${slash(from)} 到 ${to}` : `${to} 以前`;
+    }
+    const inSeason = (m, i) => {
+      const d = m.time.slice(0, 10);
+      return d >= (seasons[i].from || '') && (!i || d < seasons[i - 1].from);
+    };
+    async function loadSeasons() {
+      try {
+        const res = await fetch('./seasons/index.json', { cache: 'no-cache' });
+        const list = res.ok ? (await res.json()).seasons : [];
+        const day = /^\d{4}-\d\d-\d\d$/;
+        // 只有最舊的那一季可以沒有開始日期
+        if (Array.isArray(list) && list.length && list.every((x, i) => day.test(x.from) || (i === list.length - 1 && !x.from))) seasons = list;
+      } catch {}
+      const sel = document.getElementById('hero-season');
+      const kept = seasons.map((x, i) => i).filter(i => !i || /^[\w-]+\.json$/.test(seasons[i].file || ''));
+      sel.innerHTML = kept.map(i => `<option value="${i}">${esc(seasonName(i))}</option>`).join('');
+      sel.classList.toggle('hidden', kept.length < 2);
+    }
+    async function pickHeroSeason(i) {
+      try {
+        let data = home;
+        if (i) {
+          const res = await fetch('./seasons/' + seasons[i].file);
+          if (!res.ok) throw new Error(res.status);
+          data = parseUploadedJson(await res.json());
+        }
+        heroSeason = i;
+        show(data);
+      } catch { showToast('讀不到那一季的戰績，請稍後再試。', 'error'); }
+      document.getElementById('hero-season').value = heroSeason;
+    }
+
     // ==================== 3. 渲染玩家名片與 4 張核心 KPI ====================
-    function renderPlayerCard(isCustom = false) {
+    function renderPlayerCard() {
       document.getElementById('player-name').textContent = playerProfile.name;
       document.getElementById('player-hero-badge').textContent = `${heroesData.length} 位`;
-      document.getElementById('data-source-badge').classList.toggle('hidden', !isCustom);
-      document.getElementById('btn-reset-data').classList.toggle('hidden', !isCustom || !home);
       document.getElementById('data-time').textContent = playerProfile.updated ? `資料時間 ${playerProfile.updated}` : '';
       document.getElementById('player-curr-rank').textContent = playerProfile.currRank;
       document.getElementById('player-max-rank').textContent = playerProfile.maxRank;
@@ -634,7 +686,7 @@
       };
       if (!d) return '<div class="detail"><p class="note">這份戰績還沒有細節。用新版書籤重新抓一次，這裡就會出現輸出、承傷等數據。</p></div>';
       const perfect = [...(d.season || []), ...(d.all || [])].some(x => x.avg && +x.avg[1] === 0);
-      return `<div class="detail">${block('本季', d.season)}${block('生涯', d.all)}${perfect ? '<p class="note">平均死亡是 0 的模式，遊戲會當成死亡 1 次來算 KDA，所以數字會特別高。</p>' : ''}</div>`;
+      return `<div class="detail">${block(seasonWord(), d.season)}${block('生涯', d.all)}${perfect ? '<p class="note">平均死亡是 0 的模式，遊戲會當成死亡 1 次來算 KDA，所以數字會特別高。</p>' : ''}</div>`;
     }
 
     // 細節的寬度跟著看得到的表格走，手機左右捲動時不會被切掉
@@ -762,7 +814,7 @@
     }
 
     function parseUploadedJson(raw) {
-      if (raw && Array.isArray(raw.matches)) throw new Error('這是歷史戰績檔，不用匯入，「歷史戰績」分頁會自動讀取');
+      if (raw && Array.isArray(raw.matches)) throw new Error('這是歷史戰績檔，不能拿來比較，「歷史戰績」分頁會自動讀取');
       // 整理過的 data.json：欄位已經算好，直接使用
       if (raw && raw.profile && Array.isArray(raw.heroes) && raw.heroes.length && raw.heroes[0].name) {
         return { profile: raw.profile, heroes: raw.heroes };
@@ -905,11 +957,12 @@
       return { profile, heroes: parsedHeroes };
     }
 
-    function show(data, isCustom) {
+    function show(data) {
       state.open = null;
       playerProfile = data.profile;
       heroesData = data.heroes.map(h => ({ ...h, name: heroName(h) }));
-      renderPlayerCard(isCustom);
+      document.querySelectorAll('[data-sw]').forEach(e => { e.textContent = seasonWord(); });
+      renderPlayerCard();
       renderTable();
     }
 
@@ -926,28 +979,22 @@
       return data;
     }
 
-    // 單人畫面選一個檔：換成那位玩家。在比較畫面，或一次選多個檔：加入比較
+    // 選檔或把檔案拖進網頁：一律加入比較
     async function handleJsonFiles(files) {
       const list = [...(files || [])];
       if (!list.length) return;
       setPage('heroes');
-      const comparing = cmp.on || list.length > 1;
-      if (comparing && !cmp.on) openCompare(false);
+      if (!cmp.on) openCompare();
       for (const file of list) {
         try {
           const data = readPlayer(JSON.parse(await file.text()));
-          if (comparing) {
-            if (data.profile.name === '已匯入玩家') data.profile.name = file.name.replace(/\.json$/i, '');
-            addPlayer(data);
-          } else {
-            show(data, true);
-            showToast(`已匯入「${playerProfile.name}」的戰績（共 ${heroesData.length} 位英雄）`);
-          }
+          if (data.profile.name === '已匯入玩家') data.profile.name = file.name.replace(/\.json$/i, '');
+          addPlayer(data);
         } catch (err) {
           showToast(`${file.name} 匯入失敗：${err instanceof SyntaxError ? '這不是有效的 JSON 檔' : err.message}`, 'error');
         }
       }
-      if (comparing) renderCompare();
+      renderCompare();
     }
 
     // ==================== 玩家比較（資料只留在瀏覽器，不會上傳） ====================
@@ -964,13 +1011,9 @@
       if (same < 0) cmp.players.push(player); else cmp.players[same] = player;
     }
 
-    // 正在看匯入的玩家時按「比較玩家」，會連他一起帶進來
-    function openCompare(withCurrent = true) {
+    function openCompare() {
       cmp.on = true;
       if (!cmp.players.length && home) addPlayer(home);
-      if (withCurrent && heroesData.length && home && playerProfile.name !== home.profile.name) {
-        try { addPlayer({ profile: playerProfile, heroes: heroesData }); } catch (e) { showToast(e.message, 'error'); }
-      }
       document.getElementById('solo-view').classList.add('hidden');
       document.getElementById('compare-view').classList.remove('hidden');
       renderCompare();
@@ -1094,7 +1137,8 @@
 
     // ==================== 歷史戰績（一律來自同資料夾的 matches.json） ====================
     const HIST_PAGE = 20, HIST_MIN = 5;   // 一次多列幾場；少於幾場就不算勝率
-    const hist = { player: '', all: [], mode: '', result: 'all', open: null, limit: HIST_PAGE };
+    // cur 是目前選的賽季裡的場次；season 是 seasons 的順序，'all' 是全部賽季
+    const hist = { player: '', all: [], cur: [], season: '0', mode: '', hero: '', result: 'all', open: null, limit: HIST_PAGE };
 
     // 只放 5v5：單挑和 3v3 仍然留在 matches.json，只是不顯示
     const is5v5 = m => (m.enemies || []).length === 5 || m.map === '經典競技';
@@ -1103,6 +1147,27 @@
     // 歷史戰績頁的頭像都是預設造型；自己的英雄改用 data.json 裡的造型
     const mySkin = h => ({ ...h, hid: home?.heroes.find(x => x.hid && heroCode(x) === heroCode(h))?.hid || h.hid });
     const startOf = m => +new Date(m.time.replace(' ', 'T')) / 1000;
+
+    // 「72097 (22.5%)」→ 數字 72097、占比 22.5
+    const firstNum = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+    const share = v => firstNum((String(v ?? '').match(/\(([\d.]+)%\)/) || [])[1]);
+    function meOf(m) {
+      const me = m.me || {};
+      return { ...m.hero, me: true, kda: m.kda, gold: firstNum(me['經濟']) ?? NaN, dmg: firstNum(me['輸出']) ?? NaN,
+        items: (Array.isArray(me['裝備']) ? me['裝備'] : []).map(x => (String(x).match(/(\d+)$/) || [])[1]).filter(Boolean) };
+    }
+    const mySide = m => [meOf(m), ...(m.allies || [])];
+    const mean = list => { const ok = list.filter(Number.isFinite); return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null; };
+    const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString();
+
+    // 打野和輔助一定會買專用裝備，所以用裝備編號判斷；其他路常常錯位，不做對位。
+    // 一隊剛好一個人有，才認定；沒有人或有兩個人以上就不算。
+    const GEAR = { 打野: /^15\d\d\d?$/, 輔助: /^162\d\d$/ };
+    function roleOf(team, role) {
+      const own = team.filter(p => (p.items || []).some(i => GEAR[role].test(i)));
+      return own.length === 1 ? own[0] : null;
+    }
+    const hasGear = m => (m.allies || []).length === 4 && (m.enemies || []).length === 5 && [...m.allies, ...m.enemies].every(p => Array.isArray(p.items));
 
     function tally(list) {
       const ok = list.filter(counted), w = ok.filter(m => m.win).length;
@@ -1115,26 +1180,45 @@
         : `<div class="bar"><i style="width:${t.wr}%"></i></div><span class="pct">${t.wr.toFixed(1)}%</span>`}<span class="g">${t.g} 場</span></div>`;
     }
 
+    // 依英雄分組。pairs 是 [英雄, 場次] 的清單
+    function byHero(pairs) {
+      const map = new Map();
+      for (const [h, m] of pairs) {
+        const k = heroCode(h);
+        if (!map.has(k)) map.set(k, { h: { hid: h.hid, name: heroName({ ...h, name: h.name || '未知英雄' }) }, list: [], pairs: [] });
+        map.get(k).list.push(m);
+        map.get(k).pairs.push([h, m]);
+      }
+      return [...map.values()].map(f => ({ ...f, t: tally(f.list) })).sort((a, b) => b.t.g - a.t.g);
+    }
+    const heroRow = f => rateRow(avatarHtml(f.h) + `<span>${nameHtml(f.h.name)}</span>`, f.t);
+    const fewHtml = few => few.length ? `<details><summary>另外 ${few.length} 位不到 ${HIST_MIN} 場</summary><p class="mt-3">${few.map(f => `${esc(f.h.name)} ${f.t.g} 場`).join('、')}</p></details>` : '';
+    const enough = f => f.t.g >= HIST_MIN;
+
     function historySummary() {
-      const t = tally(hist.all), last = hist.all.filter(counted).slice(0, 20);
+      const pick = `<select id="hist-season" aria-label="賽季" class="field px-3 py-2.5 text-base cursor-pointer">${seasons.map((x, i) => `<option value="${i}">${esc(seasonName(i))}</option>`).join('')}<option value="all">全部賽季</option></select>`;
+      const list = hist.cur, t = tally(list), last = list.filter(counted).slice(0, 20);
       const lw = last.filter(m => m.win).length;
-      const day = m => m.time.slice(0, 10).replace(/-/g, '/');
+      const day = m => slash(m.time.slice(0, 10));
       return `<section class="panel p-5 sm:p-7 space-y-6">
-        <div>
-          <h1 class="title text-4xl sm:text-5xl font-bold">歷史戰績</h1>
-          <p class="text-lg text-slate-300 mt-3">${esc(hist.player)}，只列 5v5，${day(hist.all[hist.all.length - 1])} 到 ${day(hist.all[0])}</p>
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div>
+            <h1 class="title text-4xl sm:text-5xl font-bold">歷史戰績</h1>
+            <p class="text-lg text-slate-300 mt-3">${esc(hist.player)}，只列 5v5${list.length ? `，${day(list[list.length - 1])} 到 ${day(list[0])}` : ''}</p>
+          </div>
+          <div>${pick}</div>
         </div>
         <div class="rule"></div>
-        <div class="hist-sum">
+        ${list.length ? `<div class="hist-sum">
           <div class="flex items-center gap-5">
             <div class="gauge" style="--p:${t.wr || 0}"><span class="text-2xl sm:text-3xl font-semibold text-white">${t.wr === null ? '—' : t.wr.toFixed(1) + '%'}</span></div>
-            <div><div class="label">累積 ${hist.all.length} 場</div><div class="text-xl font-semibold"><span class="win">${t.w} 勝</span> <span class="loss">${t.g - t.w} 敗</span></div></div>
+            <div><div class="label">累積 ${list.length} 場</div><div class="text-xl font-semibold"><span class="win">${t.w} 勝</span> <span class="loss">${t.g - t.w} 敗</span></div></div>
           </div>
           <div>
             <div class="label">最近 ${last.length} 場，${lw} 勝 ${last.length - lw} 敗（最左邊是最新一場）</div>
             <ol class="recent">${last.map(m => `<li class="${m.win ? 'w' : 'l'}">${m.win ? '勝' : '敗'}</li>`).join('')}</ol>
           </div>
-        </div>
+        </div>` : '<p class="text-lg text-slate-200">這一季還沒有 5v5 的對戰紀錄。</p>'}
       </section>`;
     }
 
@@ -1148,13 +1232,21 @@
         const id = (String(x).match(/^裝備 (\d+)$/) || [])[1];
         return `<span title="${esc(x)}">${id ? `${id}<img src="https://cdn-aovrank.pages.dev/image/item/${id}.png" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : esc(x)}</span>`;
       }).join('');
-      const team = (title, list, self) => `<div><h3>${title}</h3><ul class="team">${list.map((h, i) => `<li${self && !i ? ' class="me"' : ''}>${avatarHtml(h)}<span>${nameHtml(heroName({ ...h, name: h.name || '未知英雄' }))}${self && !i ? '（自己）' : ''}</span></li>`).join('') || '<li>沒有抓到陣容</li>'}</ul></div>`;
-      return `<div class="match-more"><div><h3>數據</h3><dl>${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${items ? `<div class="items" role="group" aria-label="出裝">${items}</div>` : ''}</div>${team('我方', [m.hero, ...(m.allies || [])], true)}${team('對手', m.enemies || [], false)}</div>`;
+      const team = (title, list) => {
+        const gold = list.length === 5 && list.every(p => Number.isFinite(p.gold)) ? list.reduce((a, p) => a + p.gold, 0) : null;
+        const tag = hasGear(m) ? p => Object.keys(GEAR).find(r => roleOf(list, r) === p) : () => '';
+        return `<div><h3>${title}${gold === null ? '' : `<span class="team-sum">總經濟 ${gold.toLocaleString()}</span>`}</h3><ul class="team">${list.map(p => {
+          const note = [p.me && '自己', tag(p)].filter(Boolean).join('、');
+          const n = Array.isArray(p.kda) && Number.isFinite(p.gold) ? `<span class="num"><b>${esc(p.kda.join(' / '))}</b>經濟 ${p.gold.toLocaleString()}</span>` : '';
+          return `<li${p.me ? ' class="me"' : ''}>${avatarHtml(p)}<span>${nameHtml(heroName({ ...p, name: p.name || '未知英雄' }))}${note ? `（${note}）` : ''}</span>${n}</li>`;
+        }).join('') || '<li>沒有抓到陣容</li>'}</ul></div>`;
+      };
+      return `<div class="match-more"><div><h3>數據</h3><dl>${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${items ? `<div class="items" role="group" aria-label="出裝">${items}</div>` : ''}</div>${team('我方', mySide(m))}${team('對手', m.enemies || [])}</div>`;
     }
 
     function renderMatches() {
-      const inMode = hist.all.filter(m => !hist.mode || m.map === hist.mode);
-      const sets = { all: inMode, win: inMode.filter(m => m.win === true), loss: inMode.filter(m => m.win === false) };
+      const base = hist.cur.filter(m => (!hist.mode || m.map === hist.mode) && (!hist.hero || heroCode(m.hero) === hist.hero));
+      const sets = { all: base, win: base.filter(m => m.win === true), loss: base.filter(m => m.win === false) };
       const list = sets[hist.result];
       document.querySelectorAll('[data-result]').forEach(b => {
         b.setAttribute('aria-pressed', b.dataset.result === hist.result);
@@ -1174,8 +1266,53 @@
       more.textContent = `再列 ${Math.min(left, HIST_PAGE)} 場`;
     }
 
+    // 贏和輸的場次，平均差在哪
+    function versusCard(list) {
+      const side = [list.filter(m => m.win), list.filter(m => !m.win)];
+      const total = team => team.length === 5 && team.every(p => Number.isFinite(p.gold)) ? team.reduce((a, p) => a + p.gold, 0) : null;
+      const rows = [
+        ['我的死亡', m => m.kda && m.kda[1], v => v.toFixed(1)],
+        ['我的經濟 / 分', m => m.sec ? firstNum((m.me || {})['經濟']) / m.sec * 60 : null, v => Math.round(v).toLocaleString()],
+        ['我的輸出占全隊', m => share((m.me || {})['輸出']), v => v.toFixed(1) + '%'],
+        ['我的承傷占全隊', m => share((m.me || {})['承傷']), v => v.toFixed(1) + '%'],
+        ['我的評分', m => firstNum((m.me || {})['評分(名次)']), v => v.toFixed(1)],
+        ['隊友平均評分', m => mean((m.allies || []).map(p => p.score)), v => v.toFixed(1)],
+        ['全隊經濟領先', m => { const a = total(mySide(m)), b = total(m.enemies || []); return a !== null && b !== null ? a - b : null; }, signed]
+      ];
+      const body = side.some(x => x.length < HIST_MIN)
+        ? `<p>贏和輸都要滿 ${HIST_MIN} 場才比較，目前 ${side[0].length} 勝 ${side[1].length} 敗。</p>`
+        : `<div class="versus"><span class="k h"></span><span class="h win">贏 ${side[0].length} 場</span><span class="h loss">輸 ${side[1].length} 場</span>${rows.map(([n, get, show]) => {
+          const v = side.map(x => mean(x.map(get)));
+          return v.some(x => x === null) ? '' : `<span class="k">${n}</span>${v.map(x => `<span>${show(x)}</span>`).join('')}`;
+        }).join('')}</div><p class="mt-3">都是每場平均。</p>`;
+      return `<div class="panel p-5"><h3>贏和輸的場次差在哪？</h3>${body}</div>`;
+    }
+
+    function laneCards(list) {
+      const ready = list.filter(hasGear);
+      if (!ready.length) return `<div class="panel p-5"><h3>打野和輔助對位</h3><p>目前的場次還沒有其他玩家的裝備和經濟。換成新版「抓歷史戰績」書籤，再按一次併入，還在排行榜上的場次就會補齊。</p></div>`;
+      const lead = pairs => {
+        const g = mean(pairs.map(([a, b]) => a.gold - b.gold)), d = mean(pairs.map(([a, b]) => a.dmg - b.dmg));
+        return g === null || d === null ? '' : `<p class="lead">平均比對手：經濟 ${signed(g)}，輸出 ${signed(d)}</p>`;
+      };
+      const vs = Object.keys(GEAR).map(role => {
+        const games = ready.map(m => ({ m, a: roleOf(mySide(m), role), b: roleOf(m.enemies, role) })).filter(x => x.a?.me && x.b);
+        const foes = byHero(games.map(x => [x.b, x.m])), me = new Map(games.map(x => [x.b, x.a]));
+        return `<h4>我${role}時</h4>${games.length ? rateRow('全部對位', tally(games.map(x => x.m))) + lead(games.map(x => [x.a, x.b]))
+          + foes.filter(enough).map(f => heroRow(f) + lead(f.pairs.map(([h]) => [me.get(h), h]))).join('') + fewHtml(foes.filter(f => !enough(f))) : '<p>目前沒有</p>'}`;
+      }).join('');
+      const mates = Object.keys(GEAR).map(role => {
+        const all = byHero(ready.map(m => [roleOf(mySide(m), role), m]).filter(([p]) => p && !p.me)), ok = all.filter(enough).sort((a, b) => b.t.wr - a.t.wr);
+        return `<h4>隊友的${role}</h4>${ok.slice(0, 8).map(heroRow).join('') || `<p>還沒有同隊 ${HIST_MIN} 場以上的英雄</p>`}${fewHtml(all.filter(f => !enough(f)))}`;
+      }).join('');
+      const miss = list.length - ready.length;
+      return `<div class="panel p-5"><h3>打野和輔助對位</h3>${vs}<p class="mt-3">用專用裝備判斷誰是打野、誰是輔助；任一隊判斷不出來的場次不算。${miss ? `另有 ${miss} 場沒有其他玩家的裝備資料。` : ''}</p></div>
+        <div class="panel p-5"><h3>和哪些打野、輔助一起容易贏？</h3>${mates}</div>`;
+    }
+
     function historyAnalysis() {
-      const list = hist.all.filter(counted);
+      const list = hist.cur.filter(counted);
+      if (!list.length) return '';
       const hour = m => +m.time.slice(11, 13);
       const slots = [['凌晨 0–6 點', 0], ['早上 6–12 點', 6], ['下午 12–18 點', 12], ['晚上 18–24 點', 18]]
         .map(([n, h]) => rateRow(n, tally(list.filter(m => hour(m) >= h && hour(m) < h + 6)))).join('');
@@ -1183,33 +1320,28 @@
       // 對局時間是開始時間，所以休息多久要從上一場結束（開始＋時長）算到這一場開始
       const runs = [[], [], [], []];
       let pos = 0, prev = null;
-      for (const m of [...hist.all].reverse()) {
+      for (const m of [...hist.cur].reverse()) {
         pos = prev && startOf(m) - startOf(prev) - (prev.sec || 0) <= 3600 ? pos + 1 : 1;
         prev = m;
         runs[Math.min(3, Math.floor((pos - 1) / 2))].push(m);
       }
       const streak = ['第 1–2 場', '第 3–4 場', '第 5–6 場', '第 7 場以後'].map((n, i) => rateRow(n, tally(runs[i]))).join('');
 
-      const foes = new Map();
-      for (const m of list) for (const h of m.enemies || []) {
-        const k = heroCode(h);
-        if (!foes.has(k)) foes.set(k, { h: { ...h, name: heroName({ ...h, name: h.name || '未知英雄' }) }, list: [] });
-        foes.get(k).list.push(m);
-      }
-      const all = [...foes.values()].map(f => ({ ...f, t: tally(f.list) })).sort((a, b) => b.t.g - a.t.g);
-      const avg = tally(list).wr, ok = all.filter(f => f.t.g >= HIST_MIN), few = all.filter(f => f.t.g < HIST_MIN);
-      const foeRow = f => rateRow(avatarHtml(f.h) + `<span>${nameHtml(f.h.name)}</span>`, f.t);
-      const part = (title, rows) => `<h4>${title}</h4>${rows.slice(0, 5).map(foeRow).join('') || '<p>目前沒有</p>'}`;
+      const all = byHero(list.flatMap(m => (m.enemies || []).map(h => [h, m])));
+      const avg = tally(list).wr, ok = all.filter(enough);
+      const part = (title, rows) => `<h4>${title}</h4>${rows.slice(0, 5).map(heroRow).join('') || '<p>目前沒有</p>'}`;
       const hard = ok.filter(f => f.t.wr < avg).sort((a, b) => a.t.wr - b.t.wr), easy = ok.filter(f => f.t.wr > avg).sort((a, b) => b.t.wr - a.t.wr);
 
       return `<section><h2 class="hist-h">分析</h2><p class="text-base text-slate-300" style="margin:4px 0 16px">少於 ${HIST_MIN} 場不算勝率。目前共 ${list.length} 場，累積越多越準。</p>
         <div class="hist-cards">
           <div class="panel p-5"><h3>哪個時段勝率高？</h3>${slots}</div>
           <div class="panel p-5"><h3>連續打到第幾場，勝率會掉？</h3>${streak}<p class="mt-3">休息超過 60 分鐘，就從第 1 場重新算。</p></div>
+          ${versusCard(list)}
           <div class="panel p-5"><h3>遇到哪些對手容易輸、容易贏？</h3>
             ${ok.length ? part(`比平均 ${avg.toFixed(1)}% 低`, hard) + part(`比平均 ${avg.toFixed(1)}% 高`, easy) : '<p class="mt-3">還沒有遇到 5 場以上的英雄。</p>'}
-            ${few.length ? `<details><summary>另外 ${few.length} 位遇到不到 ${HIST_MIN} 場</summary><p class="mt-3">${few.map(f => `${esc(f.h.name)} ${f.t.g} 場`).join('、')}</p></details>` : ''}
+            ${fewHtml(all.filter(f => !enough(f)))}
           </div>
+          ${laneCards(list)}
         </div></section>`;
     }
 
@@ -1220,21 +1352,25 @@
           <p class="text-lg text-slate-200 mt-3">這裡還沒有 5v5 的對戰紀錄。到 AOV 排行榜的「查玩家 › 歷史戰績」查自己的名字，按「抓歷史戰績」書籤，再選「併入 matches.json」。完成後重新整理這一頁。</p></section>`;
         return;
       }
-      const modes = [...new Set(hist.all.map(m => m.map).filter(Boolean))];
+      hist.cur = hist.season === 'all' ? hist.all : hist.all.filter(m => inSeason(m, +hist.season));
+      const modes = [...new Set(hist.cur.map(m => m.map).filter(Boolean))];
       const option = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
-      page.innerHTML = `${historySummary()}
+      page.innerHTML = historySummary() + (hist.cur.length ? `
         <section>
           <div class="flex flex-wrap items-center gap-3" style="padding-bottom:12px">
             <h2 class="hist-h">對戰列表</h2>
             <div class="seg" role="group" aria-label="篩選勝敗">${[['all', '全部'], ['win', '勝'], ['loss', '敗']].map(([k, n]) => `<button type="button" data-result="${k}">${n} <span></span></button>`).join('')}</div>
+            <select id="hist-hero" aria-label="篩選英雄" class="field px-3 py-2 text-base cursor-pointer">${option('', '全部英雄')}${byHero(hist.cur.map(m => [m.hero, m])).map(f => option(heroCode(f.h), f.h.name)).join('')}</select>
             ${modes.length > 1 ? `<select id="hist-mode" aria-label="篩選模式" class="field px-3 py-2 text-base cursor-pointer">${option('', '全部 5v5 模式')}${modes.map(m => option(m, m)).join('')}</select>` : ''}
           </div>
           <div id="hist-list"></div>
           <button id="hist-more" type="button" class="field w-full py-2.5 text-base font-semibold cursor-pointer"></button>
         </section>
-        ${historyAnalysis()}`;
-      renderMatches();
+        ${historyAnalysis()}` : '');
+      document.getElementById('hist-season').value = hist.season;
+      if (hist.cur.length) renderMatches();
     }
+
 
     function setPage(name) {
       const h = name === 'history';
@@ -1256,7 +1392,7 @@
           .map(m => ({ ...m, id: String(m.id), hero: { ...m.hero, name: m.hero.name || '未知英雄' } }))
           .sort((a, b) => a.time < b.time ? 1 : -1);
       } catch { hist.all = []; }
-      await homeReady;   // 造型頭像來自 data.json
+      await homeReady;   // 造型頭像來自 data.json，分季要先有賽季日期
       hist.all.forEach(m => { m.hero = mySkin(m.hero); });
       renderHistory();
     }
@@ -1266,11 +1402,16 @@
       document.getElementById('tab-history').addEventListener('click', () => setPage('history'));
       const page = document.getElementById('history-page');
       page.addEventListener('change', e => {
-        if (e.target.id !== 'hist-mode') return;
-        hist.mode = e.target.value;
+        const key = { 'hist-mode': 'mode', 'hist-hero': 'hero', 'hist-season': 'season' }[e.target.id];
+        if (!key) return;
+        hist[key] = e.target.value;
         hist.limit = HIST_PAGE;
         hist.open = null;
-        renderMatches();
+        if (key !== 'season') return renderMatches();
+        hist.mode = hist.hero = '';
+        hist.result = 'all';
+        renderHistory();
+        document.getElementById('hist-season').focus({ preventScroll: true });
       });
       page.addEventListener('click', e => {
         if (e.target.id === 'hist-more') { hist.limit += HIST_PAGE; renderMatches(); return; }
@@ -1311,16 +1452,17 @@
         const res = await fetch('./data.json', { cache: 'no-cache' });
         if (!res.ok) throw new Error(res.status);
         home = parseUploadedJson(await res.json());
-        show(home, false);
+        show(home);
       } catch (e) {
         document.getElementById('player-name').textContent = '尚未載入戰績';
-        showToast('讀不到同資料夾的 data.json，請按「匯入玩家 JSON」選擇檔案', 'error');
+        showToast('讀不到 data.json，請稍後重新整理。', 'error');
       }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
       syncFilterUI();
-      const homeReady = initDataSource();
+      const homeReady = Promise.all([initDataSource(), loadSeasons()]);
+      document.getElementById('hero-season').addEventListener('change', e => pickHeroSeason(+e.target.value));
 
       // 模式切換（全部模式 / 排位賽）
       document.getElementById('mode-all').addEventListener('click', () => {
@@ -1404,12 +1546,8 @@
       bindCompare();
       bindHistory(homeReady);
 
-      // 回到自己的戰績
-      document.getElementById('btn-reset-data').addEventListener('click', () => { if (home) show(home, false); });
-
-      // 檔案上傳按鈕
+      // 選檔加入比較（按鈕在比較畫面）
       const fileInput = document.getElementById('json-upload');
-      document.getElementById('btn-import-json').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', (e) => {
         handleJsonFiles([...e.target.files]);
         fileInput.value = '';

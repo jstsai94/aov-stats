@@ -1,5 +1,6 @@
-# 只允許自己的 data.json 和 matches.json，其他 JSON（原始檔、朋友的戰績）不上傳
+# 只允許自己的 data.json、matches.json 和 seasons 資料夾，其他 JSON（原始檔、朋友的戰績）不上傳
 *.json
 !data.json
 !matches.json
+!seasons/*.json
 node_modules/
