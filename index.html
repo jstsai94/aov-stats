@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>傳說對決英雄戰績</title>
-  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON，並排比較最多 3 位玩家的勝率。">
+  <meta name="claude:search" content="傳說對決（Arena of Valor）個人英雄戰績儀表板。靛紫漸層底、香檳金重點的遊戲介面風格：上方是玩家段位與四個勝率環，下方是可排序、搜尋、依最低場次篩選的英雄表格，可切換全部模式與排位賽，也能匯入其他玩家的 JSON，並排比較最多 3 位玩家的勝率。「歷史戰績」分頁列出 5v5 對戰，並分析時段、連續場次與對手英雄。">
   <link rel="stylesheet" href="./tailwind.css" />
   <!-- 數字用 Barlow Condensed，中文用 Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -146,6 +146,61 @@
     .cmp-table td { padding: 8px 14px; text-align: right; line-height: 1.25; }
     .cmp-table td:first-child { text-align: left; }
 
+    /* ---------- 歷史戰績 ---------- */
+    .page-tabs .mode-btn { font-size: 20px; }
+    .win { color: var(--gold); }
+    .loss { color: #B7B0E8; }
+    .hist-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 44px; }
+    .hist-sum > div { min-width: 0; }
+    .hist-sum .label { font-size: 16px; color: #A9B2E3; }
+    .recent { display: grid; grid-template-columns: repeat(20, 26px); gap: 4px; margin-top: 6px; list-style: none; padding: 0; }
+    .recent li { height: 28px; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+    .recent .w { background: var(--gold); color: #2B2A5B; }
+    .recent .l { background: #45427F; color: #CFC9F5; }
+    .seg { display: flex; }
+    .seg button { padding: 8px 16px; font-size: 16px; font-weight: 600; background: #262652; border: 1px solid #4D518C; color: #C2C9F0; cursor: pointer; }
+    .seg button + button { border-left: 0; }
+    .seg button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #2B2A5B; }
+    .hist-h { color: var(--gold); font-size: 24px; font-weight: 700; }
+    .match { border-bottom: 1px solid var(--line); background: var(--table); }
+    .match-row { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1.5fr) 64px minmax(0, 1fr) minmax(0, 1.3fr) 108px 16px; align-items: center; gap: 4px 16px; padding: 9px 16px; text-align: left; font-size: 18px; cursor: pointer; border-left: 4px solid #6C66AE; }
+    .match-row.w { border-left-color: var(--gold); }
+    .match-row:hover { background: var(--table-hover); }
+    .match-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+    .match-row .who { color: #fff; font-weight: 500; line-height: 1.2; }
+    .match-row .res { font-weight: 700; }
+    .match-row .kda { color: #E9ECFD; font-weight: 600; white-space: nowrap; }
+    .match-row .sub { color: #A9B2E3; font-size: 16px; }
+    .match-row .when { color: #A9B2E3; font-size: 16px; text-align: right; white-space: nowrap; }
+    .match-row .arrow { color: #8E97CC; font-size: 13px; }
+    .match-row[aria-expanded="true"] .arrow { color: var(--gold); }
+    .match-more { background: #262652; padding: 16px 18px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px 32px; }
+    .match-more h3 { color: var(--gold); font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+    .match-more dl { display: grid; grid-template-columns: auto 1fr; font-size: 16px; }
+    .match-more dt, .match-more dd { padding: 5px 0; border-top: 1px solid #3B3E75; }
+    .match-more dt { color: #A9B2E3; }
+    .match-more dd { text-align: right; font-weight: 500; }
+    .team { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 17px; }
+    .team li { display: flex; align-items: center; gap: 10px; line-height: 1.15; }
+    .team .avatar { width: 34px; height: 34px; }
+    .team .me { color: var(--gold); font-weight: 600; }
+    .items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .items span { position: relative; width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; border: 1px solid #4D518C; background: #1E1E45; color: #A9B2E3; font-size: 12px; }
+    .items img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hist-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
+    .hist-cards h3 { color: #F1F3FF; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .hist-cards h4 { color: #A9B2E3; font-size: 16px; font-weight: 500; margin: 14px 0 2px; }
+    .hist-cards p, .hist-cards summary { color: #A9B2E3; font-size: 16px; }
+    .hist-cards summary { cursor: pointer; margin-top: 12px; }
+    .rate { display: grid; grid-template-columns: 124px minmax(0, 1fr) 62px 58px; align-items: center; gap: 12px; padding: 7px 0; font-size: 18px; }
+    .rate .name { display: flex; align-items: center; gap: 8px; line-height: 1.15; }
+    .rate .avatar { width: 30px; height: 30px; font-size: 13px; }
+    .rate .bar { height: 10px; background: #23234F; }
+    .rate .bar i { display: block; height: 100%; background: var(--gold); }
+    .rate .pct { text-align: right; font-weight: 600; }
+    .rate .few { grid-column: 2 / 4; color: #A9B2E3; font-size: 16px; }
+    .rate .g { text-align: right; color: #A9B2E3; font-size: 16px; white-space: nowrap; }
+
     .avatar { border: 2px solid #B8924A; background: #1E1E45; }
 
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -173,6 +228,16 @@
       .cmp-table th:first-child { width: 124px; }
       .cmp-table th button { padding: 10px 6px; }
       .cmp-table.three .gap-col { display: none; }
+      .recent { grid-template-columns: repeat(10, 26px); }
+      .match-row { grid-template-columns: 44px minmax(0, 1fr) auto auto 14px; gap: 2px 10px; padding: 9px 10px; }
+      .match-row .av { grid-row: 1 / 3; }
+      .match-row .who { grid-column: 2; grid-row: 1; }
+      .match-row .sub { grid-column: 2; grid-row: 2; font-size: 14px; }
+      .match-row .kda { grid-column: 3; grid-row: 1; text-align: right; }
+      .match-row .out { grid-column: 4; grid-row: 1; }
+      .match-row .when { grid-column: 3 / 5; grid-row: 2; font-size: 14px; }
+      .match-row .arrow { grid-column: 5; grid-row: 1 / 3; }
+      .rate { grid-template-columns: 108px minmax(0, 1fr) 54px 46px; gap: 8px; }
     }
 
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -193,6 +258,15 @@
 
   <main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
 
+    <nav class="page-tabs" aria-label="頁面">
+      <div class="flex">
+        <button id="tab-heroes" type="button" class="mode-btn" aria-pressed="true">英雄勝率</button>
+        <button id="tab-history" type="button" class="mode-btn" aria-pressed="false">歷史戰績</button>
+      </div>
+      <div class="rule"></div>
+    </nav>
+
+    <div id="heroes-page">
     <div id="solo-view" class="space-y-5">
     <!-- ==================== 1. 玩家名片與 4 個核心 KPI ==================== -->
     <section class="panel p-5 sm:p-7 space-y-6">
@@ -351,6 +425,10 @@
         <div class="table-scroll-wrap"><table id="cmp-table" class="cmp-table"></table></div>
       </section>
     </div>
+    </div>
+
+    <!-- ==================== 5. 歷史戰績（只放 5v5） ==================== -->
+    <div id="history-page" class="hidden space-y-5"></div>
   </main>
 
   <script>
@@ -684,6 +762,7 @@
     }
 
     function parseUploadedJson(raw) {
+      if (raw && Array.isArray(raw.matches)) throw new Error('這是歷史戰績檔，不用匯入，「歷史戰績」分頁會自動讀取');
       // 整理過的 data.json：欄位已經算好，直接使用
       if (raw && raw.profile && Array.isArray(raw.heroes) && raw.heroes.length && raw.heroes[0].name) {
         return { profile: raw.profile, heroes: raw.heroes };
@@ -851,6 +930,7 @@
     async function handleJsonFiles(files) {
       const list = [...(files || [])];
       if (!list.length) return;
+      setPage('heroes');
       const comparing = cmp.on || list.length > 1;
       if (comparing && !cmp.on) openCompare(false);
       for (const file of list) {
@@ -1012,6 +1092,201 @@
       });
     }
 
+    // ==================== 歷史戰績（一律來自同資料夾的 matches.json） ====================
+    const HIST_PAGE = 20, HIST_MIN = 5;   // 一次多列幾場；少於幾場就不算勝率
+    const hist = { player: '', all: [], mode: '', result: 'all', open: null, limit: HIST_PAGE };
+
+    // 只放 5v5：單挑和 3v3 仍然留在 matches.json，只是不顯示
+    const is5v5 = m => (m.enemies || []).length === 5 || m.map === '經典競技';
+    // 自訂對戰、判斷不出勝負的場次會列出來，但不算進任何勝率
+    const counted = m => typeof m.win === 'boolean' && !/自訂/.test(m.map || '');
+    // 歷史戰績頁的頭像都是預設造型；自己的英雄改用 data.json 裡的造型
+    const mySkin = h => ({ ...h, hid: home?.heroes.find(x => x.hid && heroCode(x) === heroCode(h))?.hid || h.hid });
+    const startOf = m => +new Date(m.time.replace(' ', 'T')) / 1000;
+
+    function tally(list) {
+      const ok = list.filter(counted), w = ok.filter(m => m.win).length;
+      return { g: ok.length, w, wr: ok.length ? w / ok.length * 100 : null };
+    }
+
+    function rateRow(name, t) {
+      return `<div class="rate"><div class="name">${name}</div>${t.g < HIST_MIN
+        ? '<span class="few">場次太少</span>'
+        : `<div class="bar"><i style="width:${t.wr}%"></i></div><span class="pct">${t.wr.toFixed(1)}%</span>`}<span class="g">${t.g} 場</span></div>`;
+    }
+
+    function historySummary() {
+      const t = tally(hist.all), last = hist.all.filter(counted).slice(0, 20);
+      const lw = last.filter(m => m.win).length;
+      const day = m => m.time.slice(0, 10).replace(/-/g, '/');
+      return `<section class="panel p-5 sm:p-7 space-y-6">
+        <div>
+          <h1 class="title text-4xl sm:text-5xl font-bold">歷史戰績</h1>
+          <p class="text-lg text-slate-300 mt-3">${esc(hist.player)}，只列 5v5，${day(hist.all[hist.all.length - 1])} 到 ${day(hist.all[0])}</p>
+        </div>
+        <div class="rule"></div>
+        <div class="hist-sum">
+          <div class="flex items-center gap-5">
+            <div class="gauge" style="--p:${t.wr || 0}"><span class="text-2xl sm:text-3xl font-semibold text-white">${t.wr === null ? '—' : t.wr.toFixed(1) + '%'}</span></div>
+            <div><div class="label">累積 ${hist.all.length} 場</div><div class="text-xl font-semibold"><span class="win">${t.w} 勝</span> <span class="loss">${t.g - t.w} 敗</span></div></div>
+          </div>
+          <div>
+            <div class="label">最近 ${last.length} 場，${lw} 勝 ${last.length - lw} 敗（最左邊是最新一場）</div>
+            <ol class="recent">${last.map(m => `<li class="${m.win ? 'w' : 'l'}">${m.win ? '勝' : '敗'}</li>`).join('')}</ol>
+          </div>
+        </div>
+      </section>`;
+    }
+
+    function matchDetail(m) {
+      const me = m.me || {};
+      const len = m.sec ? `${Math.floor(m.sec / 60)} 分 ${m.sec % 60} 秒` : '';
+      const num = v => v && String(v).replace(/^\d+/, d => (+d).toLocaleString());
+      const rows = [['分路', me['分路(系統判定)']], ['時長', len], ['評分（名次）', me['評分(名次)']], ['輸出', num(me['輸出'])], ['承傷', num(me['承傷'])], ['經濟', num(me['經濟'])],
+        ['補兵', me['補兵']], ['控場', me['控場']], ['治療', num(me['治療'])], ['塔傷', num(me['塔傷'])], ['排位分', me['排位分'] === '0' ? '' : me['排位分']], ['開始時間', m.time.slice(0, 16)]];
+      const items = (Array.isArray(me['裝備']) ? me['裝備'] : []).map(x => {
+        const id = (String(x).match(/^裝備 (\d+)$/) || [])[1];
+        return `<span title="${esc(x)}">${id ? `${id}<img src="https://cdn-aovrank.pages.dev/image/item/${id}.png" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : esc(x)}</span>`;
+      }).join('');
+      const team = (title, list, self) => `<div><h3>${title}</h3><ul class="team">${list.map((h, i) => `<li${self && !i ? ' class="me"' : ''}>${avatarHtml(h)}<span>${nameHtml(heroName({ ...h, name: h.name || '未知英雄' }))}${self && !i ? '（自己）' : ''}</span></li>`).join('') || '<li>沒有抓到陣容</li>'}</ul></div>`;
+      return `<div class="match-more"><div><h3>數據</h3><dl>${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${items ? `<div class="items" role="group" aria-label="出裝">${items}</div>` : ''}</div>${team('我方', [m.hero, ...(m.allies || [])], true)}${team('對手', m.enemies || [], false)}</div>`;
+    }
+
+    function renderMatches() {
+      const inMode = hist.all.filter(m => !hist.mode || m.map === hist.mode);
+      const sets = { all: inMode, win: inMode.filter(m => m.win === true), loss: inMode.filter(m => m.win === false) };
+      const list = sets[hist.result];
+      document.querySelectorAll('[data-result]').forEach(b => {
+        b.setAttribute('aria-pressed', b.dataset.result === hist.result);
+        b.querySelector('span').textContent = sets[b.dataset.result].length;
+      });
+      document.getElementById('hist-list').innerHTML = list.slice(0, hist.limit).map(m => {
+        const open = hist.open === m.id, res = m.win === true ? ['win', '勝利', ' w'] : m.win === false ? ['loss', '失敗', ''] : ['sub', '不明', ''];
+        return `<div class="match"><button type="button" class="match-row${res[2]}" data-match="${esc(m.id)}" aria-expanded="${open}">
+          <span class="av">${avatarHtml(m.hero)}</span><span class="who">${nameHtml(heroName(m.hero))}</span>
+          <span class="out res ${res[0]}">${res[1]}</span><span class="kda">${m.kda ? esc(m.kda.join(' / ')) : '—'}</span>
+          <span class="sub">${esc([m.map, (m.me || {})['分路(系統判定)']].filter(Boolean).join('・'))}</span>
+          <span class="when">${esc(m.time.slice(5, 16).replace('-', '/'))}</span><span class="arrow" aria-hidden="true">${open ? '▴' : '▾'}</span>
+        </button>${open ? matchDetail(m) : ''}</div>`;
+      }).join('') || '<p class="py-12 text-center text-slate-300">沒有符合的場次。</p>';
+      const left = list.length - hist.limit, more = document.getElementById('hist-more');
+      more.classList.toggle('hidden', left <= 0);
+      more.textContent = `再列 ${Math.min(left, HIST_PAGE)} 場`;
+    }
+
+    function historyAnalysis() {
+      const list = hist.all.filter(counted);
+      const hour = m => +m.time.slice(11, 13);
+      const slots = [['凌晨 0–6 點', 0], ['早上 6–12 點', 6], ['下午 12–18 點', 12], ['晚上 18–24 點', 18]]
+        .map(([n, h]) => rateRow(n, tally(list.filter(m => hour(m) >= h && hour(m) < h + 6)))).join('');
+
+      // 對局時間是開始時間，所以休息多久要從上一場結束（開始＋時長）算到這一場開始
+      const runs = [[], [], [], []];
+      let pos = 0, prev = null;
+      for (const m of [...hist.all].reverse()) {
+        pos = prev && startOf(m) - startOf(prev) - (prev.sec || 0) <= 3600 ? pos + 1 : 1;
+        prev = m;
+        runs[Math.min(3, Math.floor((pos - 1) / 2))].push(m);
+      }
+      const streak = ['第 1–2 場', '第 3–4 場', '第 5–6 場', '第 7 場以後'].map((n, i) => rateRow(n, tally(runs[i]))).join('');
+
+      const foes = new Map();
+      for (const m of list) for (const h of m.enemies || []) {
+        const k = heroCode(h);
+        if (!foes.has(k)) foes.set(k, { h: { ...h, name: heroName({ ...h, name: h.name || '未知英雄' }) }, list: [] });
+        foes.get(k).list.push(m);
+      }
+      const all = [...foes.values()].map(f => ({ ...f, t: tally(f.list) })).sort((a, b) => b.t.g - a.t.g);
+      const avg = tally(list).wr, ok = all.filter(f => f.t.g >= HIST_MIN), few = all.filter(f => f.t.g < HIST_MIN);
+      const foeRow = f => rateRow(avatarHtml(f.h) + `<span>${nameHtml(f.h.name)}</span>`, f.t);
+      const part = (title, rows) => `<h4>${title}</h4>${rows.slice(0, 5).map(foeRow).join('') || '<p>目前沒有</p>'}`;
+      const hard = ok.filter(f => f.t.wr < avg).sort((a, b) => a.t.wr - b.t.wr), easy = ok.filter(f => f.t.wr > avg).sort((a, b) => b.t.wr - a.t.wr);
+
+      return `<section><h2 class="hist-h">分析</h2><p class="text-base text-slate-300" style="margin:4px 0 16px">少於 ${HIST_MIN} 場不算勝率。目前共 ${list.length} 場，累積越多越準。</p>
+        <div class="hist-cards">
+          <div class="panel p-5"><h3>哪個時段勝率高？</h3>${slots}</div>
+          <div class="panel p-5"><h3>連續打到第幾場，勝率會掉？</h3>${streak}<p class="mt-3">休息超過 60 分鐘，就從第 1 場重新算。</p></div>
+          <div class="panel p-5"><h3>遇到哪些對手容易輸、容易贏？</h3>
+            ${ok.length ? part(`比平均 ${avg.toFixed(1)}% 低`, hard) + part(`比平均 ${avg.toFixed(1)}% 高`, easy) : '<p class="mt-3">還沒有遇到 5 場以上的英雄。</p>'}
+            ${few.length ? `<details><summary>另外 ${few.length} 位遇到不到 ${HIST_MIN} 場</summary><p class="mt-3">${few.map(f => `${esc(f.h.name)} ${f.t.g} 場`).join('、')}</p></details>` : ''}
+          </div>
+        </div></section>`;
+    }
+
+    function renderHistory() {
+      const page = document.getElementById('history-page');
+      if (!hist.all.length) {
+        page.innerHTML = `<section class="panel p-5 sm:p-7"><h1 class="title text-4xl sm:text-5xl font-bold">歷史戰績</h1>
+          <p class="text-lg text-slate-200 mt-3">這裡還沒有 5v5 的對戰紀錄。到 AOV 排行榜的「查玩家 › 歷史戰績」查自己的名字，按「抓歷史戰績」書籤，再選「併入 matches.json」。完成後重新整理這一頁。</p></section>`;
+        return;
+      }
+      const modes = [...new Set(hist.all.map(m => m.map).filter(Boolean))];
+      const option = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
+      page.innerHTML = `${historySummary()}
+        <section>
+          <div class="flex flex-wrap items-center gap-3" style="padding-bottom:12px">
+            <h2 class="hist-h">對戰列表</h2>
+            <div class="seg" role="group" aria-label="篩選勝敗">${[['all', '全部'], ['win', '勝'], ['loss', '敗']].map(([k, n]) => `<button type="button" data-result="${k}">${n} <span></span></button>`).join('')}</div>
+            ${modes.length > 1 ? `<select id="hist-mode" aria-label="篩選模式" class="field px-3 py-2 text-base cursor-pointer">${option('', '全部 5v5 模式')}${modes.map(m => option(m, m)).join('')}</select>` : ''}
+          </div>
+          <div id="hist-list"></div>
+          <button id="hist-more" type="button" class="field w-full py-2.5 text-base font-semibold cursor-pointer"></button>
+        </section>
+        ${historyAnalysis()}`;
+      renderMatches();
+    }
+
+    function setPage(name) {
+      const h = name === 'history';
+      document.getElementById('heroes-page').classList.toggle('hidden', h);
+      document.getElementById('history-page').classList.toggle('hidden', !h);
+      document.getElementById('tab-heroes').setAttribute('aria-pressed', !h);
+      document.getElementById('tab-history').setAttribute('aria-pressed', h);
+      history.replaceState(null, '', h ? '#history' : location.pathname + location.search);
+      if (!h) fitDetail();
+    }
+
+    async function loadHistory(homeReady) {
+      try {
+        const res = await fetch('./matches.json', { cache: 'no-cache' });
+        const data = res.ok ? await res.json() : {};
+        hist.player = data.player || '';
+        hist.all = (Array.isArray(data.matches) ? data.matches : [])
+          .filter(m => m && m.hero && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(m.time || '') && is5v5(m))
+          .map(m => ({ ...m, id: String(m.id), hero: { ...m.hero, name: m.hero.name || '未知英雄' } }))
+          .sort((a, b) => a.time < b.time ? 1 : -1);
+      } catch { hist.all = []; }
+      await homeReady;   // 造型頭像來自 data.json
+      hist.all.forEach(m => { m.hero = mySkin(m.hero); });
+      renderHistory();
+    }
+
+    function bindHistory(homeReady) {
+      document.getElementById('tab-heroes').addEventListener('click', () => setPage('heroes'));
+      document.getElementById('tab-history').addEventListener('click', () => setPage('history'));
+      const page = document.getElementById('history-page');
+      page.addEventListener('change', e => {
+        if (e.target.id !== 'hist-mode') return;
+        hist.mode = e.target.value;
+        hist.limit = HIST_PAGE;
+        hist.open = null;
+        renderMatches();
+      });
+      page.addEventListener('click', e => {
+        if (e.target.id === 'hist-more') { hist.limit += HIST_PAGE; renderMatches(); return; }
+        const seg = e.target.closest('[data-result]');
+        if (seg) { hist.result = seg.dataset.result; hist.limit = HIST_PAGE; hist.open = null; renderMatches(); return; }
+        const row = e.target.closest('[data-match]');
+        if (!row) return;
+        const id = row.dataset.match;
+        hist.open = hist.open === id ? null : id;
+        renderMatches();
+        [...page.querySelectorAll('[data-match]')].find(r => r.dataset.match === id)?.focus({ preventScroll: true });
+      });
+      if (location.hash === '#history') setPage('history');
+      loadHistory(homeReady);
+    }
+
     // ==================== 6. UI 同步、初始化與事件綁定 ====================
     function syncFilterUI() {
       const isRank = state.mode === 'rank';
@@ -1045,7 +1320,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       syncFilterUI();
-      initDataSource();
+      const homeReady = initDataSource();
 
       // 模式切換（全部模式 / 排位賽）
       document.getElementById('mode-all').addEventListener('click', () => {
@@ -1127,6 +1402,7 @@
       });
 
       bindCompare();
+      bindHistory(homeReady);
 
       // 回到自己的戰績
       document.getElementById('btn-reset-data').addEventListener('click', () => { if (home) show(home, false); });

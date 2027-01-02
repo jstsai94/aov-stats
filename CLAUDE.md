@@ -12,19 +12,28 @@
 - `tools/bookmarklet.src.js`：書籤原始碼；`tools/bookmarklet.txt`：貼進書籤網址欄的版本。
   改原始碼後，用 terser 壓成一行，把 `%`、`#`、反引號改成 `%25`、`%23`、`%60`，前面加 `javascript:`。
 - `data.json` 每位英雄的 `detail`：點開英雄時顯示的細節，`season` 是本季、`all` 是生涯，每個模式一筆，`dmg` 輸出和 `taken` 承傷是場均。舊資料沒有這個欄位，網頁會提示重抓。
-- `更新網站.bat`：使用者自己點兩下更新用，會呼叫 `tools/update.ps1` 檢查 `data.json`、只 commit 這個檔案並 push。檢查規則和下面第 2 點相同，改其中一邊時另一邊也要改；書籤新增輸出欄位時，也要加進它的允許欄位清單。
+- `matches.json`：歷史戰績，由「抓歷史戰績」書籤併入，只增不減。網站只留最近約 50 場，所以這是唯一一份紀錄，絕對不能覆蓋、清空或重新產生。使用者已在 2027-01-02 同意公開。
+  「歷史戰績」分頁只放 5v5（使用者決定），單挑和 3v3 留在檔案裡但不顯示，也不列入勝率；自訂對戰會列出但不算勝率。`time` 是開始時間。少於 5 場不算勝率。勝利金色、失敗淡紫，不用紅綠。
+  網站給的頭像都是預設造型，自己的英雄改用 `data.json` 裡的造型（`mySkin`）；隊友和對手維持預設。
+  還分不出排位和一般：目前抓到的 `排位分` 都是 0，所以照網站顯示 `map` 原文，不要猜。
+- `tools/history.src.js`：「抓歷史戰績」書籤原始碼；`tools/history-bookmarklet.txt`：貼進書籤的版本，壓縮方式同上。陣容只讀頭像，不可讀格子的文字，否則會存到別人的名字；信譽分也不存。
+- `更新網站.bat`：使用者自己點兩下更新用，會呼叫 `tools/update.ps1` 檢查 `data.json` 和 `matches.json`，哪個有變就 commit 哪個並 push；任何一個有問題就都不上傳。檢查規則和下面第 2、3 點相同，改其中一邊時另一邊也要改；書籤新增輸出欄位時，也要加進它的允許欄位清單。
   `update.ps1` 必須存成有 BOM 的 UTF-8，否則中文會變亂碼。使用者可能已經自己更新過，所以動手前先看 `git log`。
 
 ## 使用者說「更新戰績」時
-1. 確認 `data.json` 相對上次 commit 有變動。沒有的話，請使用者先到 AOV 排行榜按書籤，並存到這個資料夾覆蓋 `data.json`。
-2. 檢查，任何一項不符就停下來說明，不要 push：
+1. 看 `data.json` 和 `matches.json` 哪個相對上次 commit 有變動，只更新有變的。都沒有的話，請使用者先到 AOV 排行榜按書籤：「抓傳說戰績」覆蓋 `data.json`，「抓歷史戰績」併入 `matches.json`。
+2. 檢查 `data.json`，任何一項不符就停下來說明，不要 push：
    - 是有效的 JSON，有 `profile` 和 `heroes`。
    - `profile.name` 是「有錢有閒.」。不是的話，代表存到別人的資料。
    - `heroes` 數量和 `allGames` 沒有比上一版少。
    - `allRankGames` 不是全部為 `null`。
    - 沒有 UID、Acnt ID、信譽、簽名、登入時間。
-3. 只 commit `data.json`，訊息用「更新戰績 YYYY-MM-DD」，日期取自 `profile.updated`，然後 push。
-4. 用兩三句話回報：本季場次與勝率的變化，以及變化最大的英雄。
+3. 檢查 `matches.json`，不符也一樣停下來：
+   - 是有效的 JSON，`player` 是「有錢有閒.」。
+   - 上一版的每個 `id` 都還在，一場都不能少。
+   - 沒有 UID、信譽，也沒有隊友或對手的名稱。
+4. 只 commit 這兩個檔案，訊息用「更新戰績 YYYY-MM-DD」，日期取自 `profile.updated`；只有歷史戰績時用「更新歷史戰績 YYYY-MM-DD」，日期取自最新一場。然後 push。
+5. 用兩三句話回報：本季場次與勝率的變化，以及變化最大的英雄。
 
 ## 規則
 - 這個 repo 是公開的。不要 commit `aov_full_data.json` 或其他玩家的 JSON。
