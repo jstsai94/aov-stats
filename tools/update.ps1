@@ -1,6 +1,6 @@
 ﻿# 更新網站：檢查 data.json（英雄戰績）和 matches.json（歷史戰績），沒問題才上傳到 GitHub。由「更新網站.bat」呼叫。
 # 哪個有變就更新哪個。只會 commit 這兩個檔案（換季時再加上 seasons 資料夾），其他檔案的修改不會被帶上去。
-# SeasonStart：換季時新賽季的開始日期（YYYY-MM-DD）。沒給就會當場詢問。
+# SeasonStart：換季時新賽季的開始時間（YYYY-MM-DD，可加 HH:mm）。seasons/index.json 已經先寫好就不用給；都沒有才會當場詢問。
 param([string]$Site = 'https://jstsai94.github.io/aov-stats/', [int]$WaitSeconds = 120, [string]$SeasonStart = '')
 
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -73,24 +73,32 @@ if ([int](git rev-list --count HEAD..origin/main) -gt 0) { Stop-Update 'GitHub �
 # 這裡只準備內容，等全部檢查完才寫入檔案
 $script:season = $null
 function Save-Season($old, $new, [int]$oldS, [int]$newS) {
-  $start = $SeasonStart
-  if (-not $start) {
-    Write-Host ''
-    Write-Host "本季場次從 $oldS 變成 $newS，看起來換季了。" -ForegroundColor Yellow
-    Write-Host '新賽季是哪一天開始的？請輸入日期，例如 2027-03-25，再按 Enter。'
-    Write-Host '如果沒有換季，直接按 Enter，這次就不會上傳。'
-    $start = Read-Host '開始日期'
-  }
-  $start = ([string]$start).Trim()
-  if (-not $start) { Stop-Update '本季場次變少了，但沒有換季。請重新整理排行榜頁面，再抓一次。' }
-  $day = [datetime]::MinValue
-  if (-not [datetime]::TryParseExact($start, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$day)) { Stop-Update "看不懂日期「$start」。請再點兩下重試，格式要像 2027-03-25。" }
-  $last = ([string]$old.profile.updated).Substring(0, 10)
-  if ([string]::CompareOrdinal($start, $last) -lt 0 -or [string]::CompareOrdinal($start, ([string]$new.profile.updated).Substring(0, 10)) -gt 0) {
-    Stop-Update "新賽季的日期應該在上次更新（$last）到這次更新（$(([string]$new.profile.updated).Substring(0, 10))）之間，請確認後再試一次。"
-  }
+  $from = [string]$old.profile.updated; $to = [string]$new.profile.updated; $last = $from.Substring(0, 10)
   try { $list = @((Read-Text 'seasons/index.json' | ConvertFrom-Json -ErrorAction Stop).seasons) } catch { Stop-Update '賽季紀錄 seasons/index.json 讀不到，請找 Claude 處理。' }
   if (-not $list.Count) { Stop-Update '賽季紀錄 seasons/index.json 是空的，請找 Claude 處理。' }
+  $first = [string]$list[0].from
+  if ([string]::CompareOrdinal($first, $to) -gt 0) { Stop-Update "本季場次已經歸零，但賽季紀錄寫的換季時間（$first）還沒到，請找 Claude 處理。" }
+  if ($list.Count -gt 1 -and -not $list[1].file -and [string]::CompareOrdinal($first, $from) -gt 0) {
+    # 換季時間已經先寫好了，直接用
+    $start = $first
+    $list = @($list | Select-Object -Skip 1)
+  } else {
+    $start = $SeasonStart
+    if (-not $start) {
+      Write-Host ''
+      Write-Host "本季場次從 $oldS 變成 $newS，看起來換季了。" -ForegroundColor Yellow
+      Write-Host '新賽季是哪一天開始的？請輸入日期，例如 2027-03-25，再按 Enter。知道幾點的話可以寫 2027-03-25 05:00。'
+      Write-Host '如果沒有換季，直接按 Enter，這次就不會上傳。'
+      $start = Read-Host '開始日期'
+    }
+    $start = ([string]$start).Trim()
+    if (-not $start) { Stop-Update '本季場次變少了，但沒有換季。請重新整理排行榜頁面，再抓一次。' }
+    $day = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($start, [string[]]('yyyy-MM-dd', 'yyyy-MM-dd HH:mm'), [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$day)) { Stop-Update "看不懂日期「$start」。請再點兩下重試，格式要像 2027-03-25。" }
+    if ([string]::CompareOrdinal($start.Substring(0, 10), $last) -lt 0 -or [string]::CompareOrdinal($start, $to) -gt 0) {
+      Stop-Update "新賽季的日期應該在上次更新（$from）到這次更新（$to）之間，請確認後再試一次。"
+    }
+  }
   $file = "$last.json"
   if (Test-Path -LiteralPath "seasons/$file") { Stop-Update "上一季的戰績 seasons/$file 已經存在，請找 Claude 處理。" }
   $rows = @("{`"from`":`"$start`"}", "{`"from`":`"$($list[0].from)`",`"file`":`"$file`"}")
